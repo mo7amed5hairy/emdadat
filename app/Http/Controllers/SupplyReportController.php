@@ -87,7 +87,7 @@ class SupplyReportController extends Controller
                 $item->financial_link,
                 $item->financial_category,
                 (float) $item->amount,
-                $item->request_date->format('Y-m-d'),
+                $item->request_date?->format('Y-m-d') ?? '—',
             ];
         });
 
@@ -109,7 +109,7 @@ class SupplyReportController extends Controller
             'department' => $item->department->name ?? '—',
             'financial' => $item->financial_link . ' — ' . $item->financial_category,
             'amount' => $item->amount,
-            'date' => $item->request_date->format('Y-m-d'),
+            'date' => $item->request_date?->format('Y-m-d') ?? '—',
         ];
     }
 }

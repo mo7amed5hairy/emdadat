@@ -253,6 +253,8 @@ class SupplyRequestController extends Controller
             'remaining' => (float) ($item->amount ?? 0) - (float) ($item->delivery_permits_sum_delivery_amount ?? 0),
             'date' => $item->request_date?->format('Y-m-d') ?? '—',
             'fiscalYear' => $item->fiscal_year ?: '—',
+            'irtibatNumber' => $item->irtibat_number ?? '—',
+            'irtibatDate' => $item->irtibat_date?->format('Y-m-d') ?? '—',
             'addedBy' => $item->createdBy?->name ?? '—',
             'createdById' => $item->created_by,
             'assignedToId' => $item->assigned_to,

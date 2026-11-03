@@ -31,6 +31,10 @@ let csrfRefreshing = null;
 async function refreshCsrfToken() {
     csrfRefreshing = csrfRefreshing || (async () => {
         const res = await fetch(window.location.href, { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' });
+        /* لو تم تحويلنا لصفحة تسجيل الدخول فالجلسة منتهية فعلاً، لا نستخدم توكن صفحة الدخول. */
+        if (!res.ok || res.redirected || /\/login(\?|$)/.test(new URL(res.url).pathname)) {
+            throw new Error('session expired');
+        }
         const html = await res.text();
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const fresh = doc.querySelector('meta[name="csrf-token"]');
@@ -60,8 +64,9 @@ async function request(url, options) {
             res = await fetch(url, options);
         } catch (err) { /* فشل التجديد */ }
         if (res.status === 419) {
-            toast('انتهت الجلسة، أعد تسجيل الدخول.', 'error');
-            setTimeout(() => (window.location.href = '/login'), 1200);
+            /* نحدّث الصفحة بدل طرد المستخدم؛ لو الجلسة منتهية فعلاً ستحوّله الصفحة لتسجيل الدخول. */
+            toast('انتهت صلاحية الصفحة، سيتم تحديثها.', 'error');
+            setTimeout(() => window.location.reload(), 1200);
             throw new Error('Session expired');
         }
     }

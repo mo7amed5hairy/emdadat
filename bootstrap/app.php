@@ -26,9 +26,25 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
-        $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
+        /*
+         * في Laravel 13 يتم تحويل TokenMismatchException إلى HttpException(419) قبل استدعاء
+         * الـ render callbacks، لذلك نلتقط الحالة 419 من HttpException مباشرة.
+         */
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() !== 419) {
+                return null;
+            }
+
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'انتهت صلاحية الجلسة، حاول مرة أخرى.'], 419);
+                return response()->json(['message' => 'انتهت صلاحية الصفحة، حدّث الصفحة وحاول مرة أخرى.'], 419);
+            }
+
+            /*
+             * لا نطرد المستخدم المسجل خارج البرنامج بسبب توكن CSRF قديم فقط.
+             * نعيده لنفس الصفحة لتحميل توكن جديد، أما الزائر غير المسجل فيذهب لتسجيل الدخول.
+             */
+            if (auth()->check()) {
+                return redirect()->back()->with('error', 'انتهت صلاحية الصفحة، حدّث الصفحة وحاول مرة أخرى.');
             }
 
             return redirect()->route('login')->with('error', 'انتهت صلاحية الجلسة، سجّل الدخول مرة أخرى.');

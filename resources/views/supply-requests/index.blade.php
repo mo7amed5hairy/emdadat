@@ -216,6 +216,18 @@
                                 class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
                         </div>
                     </div>
+
+                    <div class="field-wrap space-y-1.5">
+                        <label class="block text-[13px] font-semibold text-foreground/85">رقم طلب الارتباط</label>
+                        <input id="f-irtibat-number" name="irtibat_number" type="text" placeholder="إدخال اختياري"
+                            class="h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                    </div>
+
+                    <div class="field-wrap space-y-1.5">
+                        <label class="block text-[13px] font-semibold text-foreground/85">تاريخ الارتباط</label>
+                        <input id="f-irtibat-date" name="irtibat_date" type="date"
+                            class="h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                    </div>
                 </div>
 
                 <div class="mt-5 flex flex-wrap items-center justify-end gap-2 rounded-b-2xl border-t border-border bg-card pt-4">
@@ -249,7 +261,7 @@
             /* بيانات إذن التسليم المسعّر (المودال المدمج) */
             companies: {!! $companies->map(fn ($c) => ['value' => $c->id, 'label' => $c->name])->toJson() !!},
             permitStoreUrl: "{{ route('priced-delivery-permits.store') }}",
-            lookupUrl: "{{ route('supply-requests.lookup') }}",
+            supplyRequestsLookupUrl: "{{ route('supply-requests.lookup') }}",
             companiesQuickAddUrl: "{{ route('companies.quick-add') }}",
             permitPermittedFields: {!! json_encode(auth()->user()->permittedInputFields('priced_delivery_permits')) !!},
         };
@@ -360,6 +372,8 @@
                     amount: "f-amount",
                     request_date: "f-date",
                     fiscal_year: "f-fiscal-year",
+                    irtibat_number: "f-irtibat-number",
+                    irtibat_date: "f-irtibat-date",
                 };
 
                 function applyUserOwnerVisibility() {
@@ -482,6 +496,8 @@
                         ["المتبقى من قيمة طلب الإمداد", E.formatMoney(row.remaining)],
                         ["تاريخ ورود الطلب", row.date],
                         ["العام المالي", row.fiscalYear],
+                        ["رقم طلب الارتباط", row.irtibatNumber || "—"],
+                        ["تاريخ الارتباط", row.irtibatDate || "—"],
                         ["صاحب الطلب", row.assignedToName],
                     ];
                     const html = rows.map(([k, v]) =>
@@ -526,6 +542,8 @@
                     document.getElementById("f-amount").value = row.amount != null ? Number(row.amount) : "";
                     document.getElementById("f-date").value = row.date || "";
                     document.getElementById("f-fiscal-year").value = row.fiscalYear !== "—" ? (row.fiscalYear || "") : "";
+                    document.getElementById("f-irtibat-number").value = row.irtibatNumber || "";
+                    document.getElementById("f-irtibat-date").value = row.irtibatDate || "";
                     initUserSelect(row.assignedToId || "");
                     setModalMode(true);
                     E.openModal("add-modal");
@@ -548,6 +566,8 @@
                     amount: "f-amount",
                     request_date: "f-date",
                     fiscal_year: "f-fiscal-year",
+                    irtibat_number: "f-irtibat-number",
+                    irtibat_date: "f-irtibat-date",
                 };
 
                 function applyFieldErrors(errors) {
@@ -575,6 +595,8 @@
                             amount: document.getElementById("f-amount").value,
                             request_date: document.getElementById("f-date").value,
                             fiscal_year: document.getElementById("f-fiscal-year").value,
+                            irtibat_number: document.getElementById("f-irtibat-number").value.trim(),
+                            irtibat_date: document.getElementById("f-irtibat-date").value,
                         };
 
                     const btn = document.getElementById("save-btn");
@@ -616,70 +638,77 @@
                 const P = (id) => "permit-" + id;
                 let permitCompanySelectRef = null;
                 let permitUserSelectRef = null;
+                let permitFormCount = 0;
 
-                function initPermitUserSelect(value) {
-                    permitUserSelectRef = E.createSearchableSelect(document.getElementById(P("ss-user")), D.users, {
+                function initPermitUserSelectInSlot(slot, value) {
+                    return E.createSearchableSelect(slot, D.users, {
                         placeholder: "ابحث واختر المستخدم...",
                         value: value ? String(value) : "",
                     });
                 }
 
-                function initPermitCompanySelect(value) {
-                    permitCompanySelectRef = E.createSearchableSelect(document.getElementById(P("ss-company")), D.companies, {
+                function initPermitCompanySelectInSlot(slot, value) {
+                    return E.createSearchableSelect(slot, D.companies, {
                         placeholder: "ابحث واختر الشركة...",
                         value: value ? String(value) : "",
                     });
                 }
 
-                const permitSrTextFields = [
-                    [P("sr-type"), "type"],
-                    [P("sr-number"), "requestNo"],
-                    [P("sr-hospital"), "hospital"],
-                    [P("sr-department"), "department"],
-                    [P("sr-link"), "financialLink"],
-                    [P("sr-category"), "financialCategory"],
-                ];
-
-                function hidePermitSupplyBox() {
-                    document.getElementById(P("supply-info-box")).classList.add("hidden");
+                function hidePermitSupplyBox(form) {
+                    const box = form.querySelector(".supply-info-box");
+                    if (box) box.classList.add("hidden");
                 }
 
                 /* ملء البوكس مباشرة من بيانات صف الجدول (بدون lookup — الصف بنفسه هو مصدر البيانات) */
-                function fillPermitSupplyBox(row) {
-                    permitSrTextFields.forEach(([id, key]) => {
-                        document.getElementById(id).value = row[key] || "—";
+                function fillPermitSupplyBox(form, row) {
+                    const fields = [
+                        [".sr-type", "type"],
+                        [".sr-number", "requestNo"],
+                        [".sr-hospital", "hospital"],
+                        [".sr-department", "department"],
+                        [".sr-link", "financialLink"],
+                        [".sr-category", "financialCategory"],
+                    ];
+                    fields.forEach(([selector, key]) => {
+                        const el = form.querySelector(selector);
+                        if (el) el.value = row[key] || "—";
                     });
-                    document.getElementById(P("sr-amount")).value = E.formatMoney(row.amount);
-                    document.getElementById(P("sr-date")).value = row.date || "—";
-                    document.getElementById(P("sr-permits-count")).value = row.permitsCount != null ? Number(row.permitsCount).toLocaleString("en-US") : "—";
-                    document.getElementById(P("sr-delivered")).value = E.formatMoney(row.deliveredAmount);
-                    const remEl = document.getElementById(P("sr-remaining"));
-                    remEl.value = E.formatMoney(row.remaining);
-                    const v = Math.round((Number(row.remaining) || 0) * 100) / 100;
-                    remEl.classList.toggle("text-success", v > 0);
-                    remEl.classList.toggle("text-destructive", v <= 0);
-                    document.getElementById(P("supply-info-box")).classList.remove("hidden");
+                    const amountEl = form.querySelector(".sr-amount");
+                    if (amountEl) amountEl.value = E.formatMoney(row.amount);
+                    const dateEl = form.querySelector(".sr-date");
+                    if (dateEl) dateEl.value = row.date || "—";
+                    const countEl = form.querySelector(".sr-permits-count");
+                    if (countEl) countEl.value = row.permitsCount != null ? Number(row.permitsCount).toLocaleString("en-US") : "—";
+                    const deliveredEl = form.querySelector(".sr-delivered");
+                    if (deliveredEl) deliveredEl.value = E.formatMoney(row.deliveredAmount);
+                    const remEl = form.querySelector(".sr-remaining");
+                    if (remEl) {
+                        remEl.value = E.formatMoney(row.remaining);
+                        const v = Math.round((Number(row.remaining) || 0) * 100) / 100;
+                        remEl.classList.toggle("text-success", v > 0);
+                        remEl.classList.toggle("text-destructive", v <= 0);
+                    }
+                    const box = form.querySelector(".supply-info-box");
+                    if (box) box.classList.remove("hidden");
                 }
 
                 const permitFieldMap = {
-                    delivery_amount: P("f-amount"),
-                    supply_request_number: P("f-supply-no"),
-                    delivery_permit_number: P("f-note-no"),
-                    issue_date: P("f-issue-date"),
-                    company_id: P("ss-company"),
-                    form_date: P("f-form-date"),
-                    status: P("f-status"),
-                    fully_delivered: P("f-fully-delivered"),
+                    delivery_amount: ".amount-input",
+                    supply_request_number: ".supply-no-input",
+                    delivery_permit_number: ".note-no-input",
+                    issue_date: ".issue-date-input",
+                    company_id: ".ss-company-slot",
+                    form_date: ".form-date-input",
+                    status: ".status-select",
+                    fully_delivered: ".fully-delivered-chk",
                 };
 
-                function applyPermitPermissions() {
-                    const wrap = document.getElementById(P("ss-user"))?.closest(".field-wrap");
-                    if (wrap) wrap.style.display = D.permitPermittedFields === null ? "none" : "";
+                function applyPermitPermissions(form) {
                     const pf = D.permitPermittedFields;
                     if (!pf) return;
                     const allowed = new Set(pf);
-                    Object.entries(permitFieldMap).forEach(([field, id]) => {
-                        const el = document.getElementById(id);
+                    Object.entries(permitFieldMap).forEach(([field, selector]) => {
+                        const el = form.querySelector(selector);
                         if (!el) return;
                         const elWrap = el.closest(".field-wrap");
                         if (!elWrap) return;
@@ -687,64 +716,266 @@
                     });
                 }
 
-                const permitFieldIds = permitFieldMap;
-
-                function applyPermitFieldErrors(errors) {
+                function applyPermitFieldErrors(form, errors) {
                     Object.keys(errors || {}).forEach((key) => {
-                        if (permitFieldIds[key]) E.showFieldError(permitFieldIds[key], errors[key][0]);
+                        if (permitFieldMap[key]) {
+                            const el = form.querySelector(permitFieldMap[key]);
+                            if (el) E.showFieldError(el, errors[key][0]);
+                        }
                     });
                 }
 
-                function openPermitModalFor(row) {
-                    document.getElementById(P("add-form")).reset();
-                    hidePermitSupplyBox();
-                    document.getElementById(P("f-supply-no")).value = row.requestNo || "";
-                    fillPermitSupplyBox(row);
-                    initPermitUserSelect(D.currentUserId || "");
-                    initPermitCompanySelect("");
-                    applyPermitPermissions();
+                function addPermitFormBlock(prefillData) {
+                    const tpl = document.getElementById(P("permit-form-tpl"));
+                    const clone = tpl.content.cloneNode(true);
+                    const block = clone.querySelector(".permit-form-block");
+                    const idx = permitFormCount++;
+                    block.dataset.index = idx;
+
+                    // ترقيم
+                    const label = block.querySelector(".form-block-label");
+                    label.textContent = idx === 0 ? "الإذن الأول" : `الإذن ${idx + 1}`;
+
+                    // زر الحذف — يظهر فقط للنسخ الإضافية
+                    const removeBtn = block.querySelector(".remove-form-btn");
+                    if (idx > 0) {
+                        removeBtn.classList.remove("hidden");
+                        removeBtn.addEventListener("click", () => {
+                            block.remove();
+                            relabelPermitBlocks();
+                            refreshPermitSaveButtons();
+                        });
+                    }
+
+                    // منطق البحث عن رقم الإمداد
+                    const supplyInput = block.querySelector(".supply-no-input");
+                    const infoBox = block.querySelector(".supply-info-box");
+                    let lastLookedUp = "";
+
+                    const inst = { supplyInput, infoBox, lastLookedUp: "", companySelectRef: null, userSelectRef: null, supplyData: null };
+                    block._permitInst = inst;
+
+                    function hideBox() {
+                        infoBox.classList.add("hidden");
+                        [".sr-type", ".sr-number", ".sr-hospital", ".sr-department", ".sr-link", ".sr-category", ".sr-amount", ".sr-date", ".sr-permits-count", ".sr-delivered", ".sr-remaining"]
+                            .forEach(s => { const el = infoBox.querySelector(s); if (el) el.value = ""; });
+                        const rem = infoBox.querySelector(".sr-remaining");
+                        if (rem) { rem.classList.remove("text-destructive"); rem.classList.add("text-success"); }
+                        inst.supplyData = null;
+                    }
+
+                    function fillBox(d) {
+                        inst.supplyData = d;
+                        [[".sr-type", "request_type"], [".sr-number", "supply_request_number"], [".sr-hospital", "hospital"],
+                        [".sr-department", "department"], [".sr-link", "financial_link"], [".sr-category", "financial_category"]]
+                            .forEach(([s, k]) => { const el = infoBox.querySelector(s); if (el) el.value = d[k] || "—"; });
+                        const amtEl = infoBox.querySelector(".sr-amount"); if (amtEl) amtEl.value = E.formatMoney(d.amount);
+                        const dtEl = infoBox.querySelector(".sr-date"); if (dtEl) dtEl.value = d.request_date || "—";
+                        const cntEl = infoBox.querySelector(".sr-permits-count"); if (cntEl) cntEl.value = d.permits_count != null ? Number(d.permits_count).toLocaleString('en-US') : "—";
+                        const dlvEl = infoBox.querySelector(".sr-delivered"); if (dlvEl) dlvEl.value = E.formatMoney(d.delivered_amount);
+                        const remEl = infoBox.querySelector(".sr-remaining");
+                        if (remEl) {
+                            remEl.value = E.formatMoney(d.remaining);
+                            const v = Math.round((Number(d.remaining) || 0) * 100) / 100;
+                            remEl.classList.toggle("text-success", v > 0);
+                            remEl.classList.toggle("text-destructive", v <= 0);
+                        }
+                        infoBox.classList.remove("hidden");
+                        refreshPermitSaveButtons();
+                    }
+
+                    async function doLookup(number) {
+                        try {
+                            const res = await fetch(D.supplyRequestsLookupUrl + "?" + new URLSearchParams({ number }), {
+                                headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" },
+                            });
+                            if (!res.ok) throw new Error("lookup failed");
+                            const payload = await res.json();
+                            if (payload.found) {
+                                fillBox(payload.data);
+                                window.lucide.createIcons();
+                            } else {
+                                hideBox();
+                                Swal.fire({ icon: "error", title: "غير موجود", text: payload.message || "طلب الإمداد الذي بالرقم ده غير موجود.", confirmButtonText: "حسنًا", confirmButtonColor: "#b45309" });
+                            }
+                        } catch (err) { /* تجاهل */ }
+                    }
+
+                    function triggerLookup() {
+                        const val = supplyInput.value.trim();
+                        if (!val) { hideBox(); inst.lastLookedUp = ""; refreshPermitSaveButtons(); return; }
+                        if (val === inst.lastLookedUp) return;
+                        inst.lastLookedUp = val;
+                        doLookup(val);
+                    }
+
+                    supplyInput.addEventListener("input", () => {
+                        const val = supplyInput.value.trim();
+                        if (!val) { hideBox(); refreshPermitSaveButtons(); }
+                        else if (val !== inst.lastLookedUp) { hideBox(); refreshPermitSaveButtons(); }
+                    });
+                    supplyInput.addEventListener("blur", triggerLookup);
+                    supplyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); triggerLookup(); } });
+
+                    // الشركة والمستخدم
+                    inst.companySelectRef = E.createSearchableSelect(block.querySelector(".ss-company-slot"), D.companies, { placeholder: "ابحث واختر الشركة..." });
+                    inst.userSelectRef = E.createSearchableSelect(block.querySelector(".ss-user-slot"), D.users, {
+                        placeholder: "ابحث واختر المستخدم...",
+                        value: D.currentUserId ? String(D.currentUserId) : "",
+                    });
+
+                    // الصلاحيات
+                    applyPermitPermissions(block.querySelector(".add-form-inner"));
+
+                    // حفظ مستقل (زر خاص بالفورمة)
+                    const saveOwnBtn = block.querySelector(".save-own-btn");
+                    const innerForm = block.querySelector(".add-form-inner");
+                    innerForm.addEventListener("submit", async (e) => {
+                        e.preventDefault();
+                        await submitPermitBlock(block, saveOwnBtn);
+                    });
+
+                    // Pre-fill إذا تم تمرير بيانات (clone)
+                    if (prefillData) {
+                        supplyInput.value = prefillData.supply_request_number || "";
+                        inst.lastLookedUp = supplyInput.value;
+                        fillBox(prefillData);
+                    }
+
+                    document.getElementById(P("forms-container")).appendChild(block);
                     window.lucide.createIcons();
-                    E.openModal(P("add-modal"));
+                    return block;
                 }
 
-                document.getElementById(P("add-form")).addEventListener("submit", async (e) => {
-                    e.preventDefault();
-                    const form = e.currentTarget;
-                    E.clearFieldErrors(form);
+                function relabelPermitBlocks() {
+                    const labels = ["الإذن الأول", "الإذن الثاني", "الإذن الثالث", "الإذن الرابع", "الإذن الخامس"];
+                    document.querySelectorAll(".permit-form-block").forEach((b, i) => {
+                        const lbl = b.querySelector(".form-block-label");
+                        if (lbl) lbl.textContent = labels[i] ?? `الإذن ${i + 1}`;
+                        b.dataset.index = i;
+                        const removeBtn = b.querySelector(".remove-form-btn");
+                        if (removeBtn) removeBtn.classList.toggle("hidden", i === 0);
+                    });
+                    permitFormCount = document.querySelectorAll(".permit-form-block").length;
+                }
 
+                function refreshPermitSaveButtons() {
+                    const blocks = [...document.querySelectorAll(".permit-form-block")];
+                    if (!blocks.length) return;
+
+                    // أخفِ دائماً أزرار الحفظ الفردية
+                    blocks.forEach(b => b.querySelector(".save-own-btn")?.classList.add("hidden"));
+
+                    // أظهر زر حفظ الكل دائماً
+                    const saveAllBtn = document.getElementById(P("save-all-btn"));
+                    saveAllBtn.classList.remove("hidden");
+
+                    // تغيير النص بناءً على عدد الفورمات
+                    if (blocks.length === 1) {
+                        saveAllBtn.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i> حفظ';
+                    } else {
+                        saveAllBtn.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i> حفظ الكل';
+                    }
+
+                    window.lucide.createIcons();
+                }
+
+                async function submitPermitBlock(block, btn) {
+                    const inst = block._permitInst;
                     const data = {
-                        assigned_to: document.getElementById(P("ss-user")).dataset.value || "",
-                        delivery_amount: document.getElementById(P("f-amount")).value,
-                        supply_request_number: document.getElementById(P("f-supply-no")).value.trim(),
-                        delivery_permit_number: document.getElementById(P("f-note-no")).value.trim(),
-                        issue_date: document.getElementById(P("f-issue-date")).value,
-                        company_id: document.getElementById(P("ss-company")).dataset.value || "",
-                        form_date: document.getElementById(P("f-form-date")).value,
-                        status: document.getElementById(P("f-status")).value,
-                        fully_delivered: document.getElementById(P("f-fully-delivered")).checked ? 1 : 0,
+                        assigned_to: block.querySelector(".ss-user-slot > div")?.dataset.value || "",
+                        delivery_amount: block.querySelector(".amount-input")?.value || "",
+                        supply_request_number: inst.supplyInput?.value.trim() || "",
+                        delivery_permit_number: block.querySelector(".note-no-input")?.value.trim() || "",
+                        issue_date: block.querySelector(".issue-date-input")?.value || "",
+                        company_id: block.querySelector(".ss-company-slot > div")?.dataset.value || "",
+                        form_date: block.querySelector(".form-date-input")?.value || "",
+                        status: block.querySelector(".status-select")?.value || "",
+                        fully_delivered: block.querySelector(".fully-delivered-chk")?.checked ? 1 : 0,
                     };
 
-                    const btn = document.getElementById(P("save-btn"));
                     btn.disabled = true;
-                    const original = btn.innerHTML;
+                    const originalHtml = btn.innerHTML;
                     btn.innerHTML = '<span class="spinner"></span> جارٍ الحفظ...';
 
                     try {
                         const res = await E.request(D.permitStoreUrl, { method: "POST", body: data });
                         if (res.ok === false) {
-                            applyPermitFieldErrors(res.errors);
+                            applyPermitFieldErrors(block.querySelector(".add-form-inner"), res.errors);
                             E.toast(res.message || "من فضلك أكمل الحقول المطلوبة.", "error");
-                            return;
+                            return false;
                         }
-                        E.toast(res.data.message || "تمت إضافة إذن التسليم المسعّر بنجاح", "success");
-                        E.closeModal(P("add-modal"));
-                        renderTable();
+                        return true;
                     } catch (err) {
                         if (!/Session expired/.test(err.message)) E.toast(err.message || "تعذر الحفظ", "error");
+                        return false;
                     } finally {
                         btn.disabled = false;
-                        btn.innerHTML = original;
+                        btn.innerHTML = originalHtml;
+                        window.lucide.createIcons();
                     }
+                }
+
+                function openPermitModalFor(row) {
+                    permitFormCount = 0;
+                    const container = document.getElementById(P("forms-container"));
+                    container.innerHTML = "";
+
+                    // إضافة أول فورمة مع prefill من بيانات الصف
+                    const prefillData = {
+                        supply_request_number: row.requestNo,
+                        request_type: row.type,
+                        hospital: row.hospital,
+                        department: row.department,
+                        financial_link: row.financialLink,
+                        financial_category: row.financialCategory,
+                        amount: row.amount,
+                        request_date: row.date,
+                        permits_count: row.permitsCount,
+                        delivered_amount: row.deliveredAmount,
+                        remaining: row.remaining,
+                    };
+                    addPermitFormBlock(prefillData);
+                    refreshPermitSaveButtons();
+                    window.lucide.createIcons();
+                    E.openModal(P("add-modal"));
+                }
+
+                /* ====== زر حفظ الكل ====== */
+                document.getElementById(P("save-all-btn")).addEventListener("click", async () => {
+                    const blocks = [...document.querySelectorAll(".permit-form-block")];
+                    const saveAllBtn = document.getElementById(P("save-all-btn"));
+                    saveAllBtn.disabled = true;
+                    const originalHtml = saveAllBtn.innerHTML;
+                    saveAllBtn.innerHTML = '<span class="spinner"></span> جارٍ الحفظ...';
+
+                    let allOk = true;
+                    for (const block of blocks) {
+                        const ok = await submitPermitBlock(block, saveAllBtn);
+                        if (!ok) { allOk = false; break; }
+                    }
+
+                    saveAllBtn.disabled = false;
+                    saveAllBtn.innerHTML = originalHtml;
+                    window.lucide.createIcons();
+
+                    if (allOk) {
+                        E.toast(`تمت إضافة ${blocks.length} إذن تسليم بنجاح`, "success");
+                        E.closeModal(P("add-modal"));
+                        renderTable();
+                    }
+                });
+
+                /* ====== زر إضافة إذن آخر ====== */
+                document.getElementById(P("add-another-btn")).addEventListener("click", () => {
+                    // جلب بيانات أول فورمة للـ prefill
+                    const firstBlock = document.querySelector(".permit-form-block");
+                    const prefill = firstBlock?._permitInst?.supplyData ?? null;
+                    addPermitFormBlock(prefill);
+                    refreshPermitSaveButtons();
+                    // scroll لآخر فورمة
+                    const last = document.querySelector(".permit-form-block:last-child");
+                    if (last) last.scrollIntoView({ behavior: "smooth", block: "start" });
                 });
 
                 document.addEventListener("click", (e) => {
@@ -753,13 +984,6 @@
                     const row = getRow(permitBtn.getAttribute("data-add-permit"));
                     if (!row) return;
                     openPermitModalFor(row);
-                });
-
-                E.attachQuickAdd("#" + P("ss-company"), () => permitCompanySelectRef, {
-                    url: D.companiesQuickAddUrl,
-                    label: "الشركة",
-                    addLabel: "إضافة شركة جديدة",
-                    placeholder: "مثال: شركة الدواء الحديثة",
                 });
 
                 E.initDeleteHandlers(() => currentTable);

@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'amount',
     'request_date',
     'fiscal_year',
+    'irtibat_number',
+    'irtibat_date',
     'created_by',
     'assigned_to',
     'owner_processed_at',
@@ -73,6 +75,7 @@ class SupplyRequest extends Model
         return [
             'amount' => 'decimal:2',
             'request_date' => 'date:Y-m-d',
+            'irtibat_date' => 'date:Y-m-d',
             'owner_processed_at' => 'datetime',
         ];
     }

@@ -79,9 +79,9 @@ class DeliveryPermitReportController extends Controller
                 $item->delivery_permit_number,
                 $item->supply_request_number,
                 (float) $item->delivery_amount,
-                $item->issue_date->format('Y-m-d'),
+                $item->issue_date?->format('Y-m-d') ?? '—',
                 $item->company->name ?? '—',
-                $item->form_date->format('Y-m-d'),
+                $item->form_date?->format('Y-m-d') ?? '—',
                 $item->status,
             ];
         });
@@ -101,9 +101,9 @@ class DeliveryPermitReportController extends Controller
             'noteNo' => $item->delivery_permit_number,
             'supplyNo' => $item->supply_request_number,
             'amount' => $item->delivery_amount,
-            'issueDate' => $item->issue_date->format('Y-m-d'),
+            'issueDate' => $item->issue_date?->format('Y-m-d') ?? '—',
             'company' => $item->company->name ?? '—',
-            'formDate' => $item->form_date->format('Y-m-d'),
+            'formDate' => $item->form_date?->format('Y-m-d') ?? '—',
             'status' => $item->status,
         ];
     }

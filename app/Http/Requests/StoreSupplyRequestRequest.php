@@ -52,6 +52,8 @@ class StoreSupplyRequestRequest extends FormRequest
                 ? ['nullable', 'string', 'max:9', 'regex:/^\d{4}-\d{4}$/']
                 : ['sometimes'],
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
+            'irtibat_number' => ['nullable', 'string', 'max:255'],
+            'irtibat_date' => ['nullable', 'date'],
         ];
     }
 

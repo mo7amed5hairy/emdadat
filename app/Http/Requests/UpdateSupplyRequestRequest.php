@@ -22,7 +22,7 @@ class UpdateSupplyRequestRequest extends FormRequest
         return [
             'request_type' => ['nullable', 'string', Rule::in(['أدوية', 'مستلزمات', 'كيماويات'])],
             'supply_request_number' => in_array('supply_request_number', $permitted)
-                ? ['required', 'string', 'max:255', 'unique:supply_requests,supply_request_number,'.$id]
+                ? ['required', 'string', 'max:255', 'unique:supply_requests,supply_request_number,' . $id]
                 : ['sometimes'],
             'serial' => in_array('serial', $permitted)
                 ? ['nullable', 'string', 'max:255']
@@ -49,6 +49,8 @@ class UpdateSupplyRequestRequest extends FormRequest
                 ? ['nullable', 'string', 'max:9', 'regex:/^\d{4}-\d{4}$/']
                 : ['sometimes'],
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
+            'irtibat_number' => ['nullable', 'string', 'max:255'],
+            'irtibat_date' => ['nullable', 'date'],
         ];
     }
 

@@ -182,6 +182,20 @@
             </header>
 
             <main class="flex-1 p-5 lg:p-6">
+                @if (session('error'))
+                    <div class="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-[12px] font-semibold text-destructive">
+                        <i data-lucide="circle-alert" class="h-4 w-4 shrink-0"></i>
+                        <span>{{ session('error') }}</span>
+                    </div>
+                @endif
+
+                @if (session('success'))
+                    <div class="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[12px] font-semibold text-emerald-600">
+                        <i data-lucide="circle-check" class="h-4 w-4 shrink-0"></i>
+                        <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
                 @yield('content')
             </main>
         </div>
