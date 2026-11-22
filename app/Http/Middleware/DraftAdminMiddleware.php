@@ -7,18 +7,13 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * صلاحية أعمال الصيانة والنسخ الاحتياطي: مدير النظام أو الموظف رقم 1001.
+ * صلاحية أعمال الصيانة والنسخ الاحتياطي: المستخدم admin فقط.
  */
 class DraftAdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $user = auth()->user();
-        $allowed = $user && (
-            $user->is_admin
-            || (string) $user->id === '1001'
-            || (string) $user->username === '1001'
-        );
+        $allowed = auth()->user()?->isSystemAdmin() === true;
 
         if (! $allowed) {
             abort(403, 'غير مصرح لك بهذا الإجراء.');

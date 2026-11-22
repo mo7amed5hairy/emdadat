@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'المسودات والصيانة')
-@section('page-title', 'المسودات والصيانة')
-@section('page-subtitle', 'استعادة ما كتبته قبل انقطاع الكهرباء أو closure المتصفح')
+@section('title', $user->isSystemAdmin() ? 'المسودات والصيانة' : 'مسوداتي')
+@section('page-title', $user->isSystemAdmin() ? 'المسودات والصيانة' : 'مسوداتي')
+@section('page-subtitle', $user->isSystemAdmin() ? 'استعادة ما كتبته قبل انقطاع الكهرباء أو closure المتصفح' : 'مسوداتك المحفوظة تلقائيًا قبل أي حفظ نهائي')
 
 @section('content')
     <div class="space-y-6">
@@ -40,7 +40,7 @@
             @endif
         </section>
 
-        @if ($user->is_admin && $others->isNotEmpty())
+        @if ($user->isSystemAdmin() && $others->isNotEmpty())
             <section class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
                 <div class="border-b border-border px-5 py-4">
                     <h2 class="text-[15px] font-bold text-foreground">مسودات المستخدمين الآخرين</h2>
@@ -53,9 +53,9 @@
             </section>
         @endif
 
-        @if ($user->is_admin || (string) $user->id === '1001' || (string) $user->username === '1001')
-            @includeIf('drafts.partials.maintenance-card')
-            @includeIf('drafts.partials.backup-card')
+        @if ($user->isSystemAdmin())
+            @include('drafts.partials.maintenance-card')
+            @include('drafts.partials.backup-card')
         @endif
     </div>
 @endsection

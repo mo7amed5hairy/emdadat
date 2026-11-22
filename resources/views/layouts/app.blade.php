@@ -37,7 +37,7 @@
                 ['route' => 'financial-links.index', 'label' => 'الارتباط المالي', 'icon' => 'link', 'href' => route('financial-links.index')],
                 ['route' => 'companies.index', 'label' => 'الشركات', 'icon' => 'factory', 'href' => route('companies.index')],
                 ['route' => 'users.index', 'label' => 'إدارة المستخدمين', 'icon' => 'users', 'href' => route('users.index'), 'admin' => true],
-                ['route' => 'drafts.index', 'label' => 'المسودات والصيانة', 'icon' => 'file-clock', 'href' => route('drafts.index'), 'always' => true],
+                ['route' => 'drafts.index', 'label' => auth()->user()->isSystemAdmin() ? 'المسودات والصيانة' : 'مسوداتي', 'icon' => 'file-clock', 'href' => route('drafts.index'), 'always' => true],
             ];
             $allowedScreens = auth()->user()?->permittedScreens();
             $current = request()->route() ? request()->route()->getName() : '';

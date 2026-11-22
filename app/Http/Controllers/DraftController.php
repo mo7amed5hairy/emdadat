@@ -24,7 +24,7 @@ class DraftController extends Controller
             ->latest('updated_at')
             ->get();
 
-        $others = $user->is_admin
+        $others = $user->isSystemAdmin()
             ? Draft::query()->pending()->where('user_id', '!=', $user->id)->latest('updated_at')->get()
             : collect();
 
@@ -279,7 +279,7 @@ class DraftController extends Controller
 
         $query = Draft::query()->where('uuid', $uuid)->pending();
         $user = auth()->user();
-        if (! $user->is_admin) {
+        if (! $user->isSystemAdmin()) {
             $query->forUser((int) $user->id);
         }
 
