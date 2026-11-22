@@ -2,7 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
+use App\Models\Department;
 use App\Models\Draft;
+use App\Models\FinancialLink;
+use App\Models\Hospital;
+use App\Models\User;
 use App\Services\DraftFinalizer;
 use App\Support\DraftClosure;
 use App\Support\DraftErrorTranslator;
@@ -29,7 +34,34 @@ class DraftController extends Controller
             ? Draft::query()->pending()->where('user_id', '!=', $user->id)->latest('updated_at')->get()
             : collect();
 
-        return view('drafts.index', compact('mine', 'others', 'user'));
+        $hospitals = Hospital::orderBy('name')->with('departments')->get();
+
+        /*
+         * بيانات القوائم المطلوبة لفتح المسودة داخل نفس فورمة الإدخال الحية.
+         * تُمرَّر للواجهة فقط ولا تغيّر صفحات طلبات الإمداد / أذون التسعير.
+         */
+        $editor = [
+            'hospitals' => $hospitals->map(fn (Hospital $h) => ['value' => $h->id, 'label' => $h->name])->values()->all(),
+            'departmentsSource' => $hospitals->mapWithKeys(fn (Hospital $h) => [
+                (string) $h->id => $h->departments->map(fn (Department $d) => ['value' => $d->id, 'label' => $d->name])->values()->all(),
+            ])->all(),
+            'users' => User::where('is_admin', false)->orderBy('name')->get()
+                ->map(fn (User $u) => ['value' => $u->id, 'label' => $u->name])->values()->all(),
+            'companies' => Company::visibleTo($user)->orderBy('name')->get()
+                ->map(fn (Company $c) => ['value' => $c->id, 'label' => $c->name])->values()->all(),
+            'financialLinks' => FinancialLink::with('types')->orderBy('name')->get()
+                ->map(fn (FinancialLink $l) => [
+                    'value' => $l->id,
+                    'label' => $l->name,
+                    'types' => $l->types->pluck('name')->all(),
+                ])->values()->all(),
+            'lookupUrl' => route('supply-requests.lookup'),
+            'currentUserId' => (int) $user->id,
+            'permittedFields' => $user->permittedInputFields('supply_requests'),
+            'permitPermittedFields' => $user->permittedInputFields('priced_delivery_permits'),
+        ];
+
+        return view('drafts.index', compact('mine', 'others', 'user', 'editor'));
     }
 
     public function mine(): JsonResponse
@@ -281,9 +313,13 @@ class DraftController extends Controller
             return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
         }
 
-        $errors = DraftErrorTranslator::validate($request->only(['title', 'fields']), [
+        $errors = DraftErrorTranslator::validate($request->only(['title', 'fields', 'selects', 'revision', 'formId', 'url']), [
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'fields' => ['sometimes', 'array'],
+            'selects' => ['sometimes', 'array'],
+            'revision' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'formId' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'url' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
         if ($errors) {
@@ -294,21 +330,52 @@ class DraftController extends Controller
             ], 422);
         }
 
+        $revision = (int) $request->input('revision');
+        if ($revision !== (int) $model->revision) {
+            $message = 'تم تعديل هذه المسودة من مكان آخر، أعد فتحها لتحديث البيانات.';
+
+            return response()->json([
+                'ok' => false,
+                'message' => $message,
+                'errors' => ['revision' => [$message]],
+                'revision' => (int) $model->revision,
+            ], 422);
+        }
+
         $payload = $model->payload;
         if ($request->has('fields')) {
             $payload['fields'] = array_replace($payload['fields'] ?? [], $request->input('fields', []));
         }
-        $model->update([
-            'payload' => $payload,
-            'revision' => (int) $model->revision + 1,
-        ]);
-        if ($request->filled('title')) {
-            $model->update(['title' => $request->input('title')]);
-        } else {
-            $model->update(['title' => $model->makeTitle()]);
+        if ($request->has('selects')) {
+            $payload['selects'] = array_replace($payload['selects'] ?? [], $request->input('selects', []));
+        }
+        if ($request->filled('formId')) {
+            $payload['formId'] = $request->input('formId');
+        }
+        if ($request->filled('url')) {
+            $payload['url'] = $request->input('url');
         }
 
-        return response()->json(['ok' => true, 'message' => 'تم تعديل المسودة.', 'draft' => $this->toArray($model)]);
+        $encoded = json_encode($payload);
+        if ($encoded === false || strlen($encoded) > self::MAX_PAYLOAD_BYTES) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'حجم المسودة كبير جدًا، قسّم البيانات وحاول مرة أخرى.',
+            ], 422);
+        }
+
+        $model->fill([
+            'payload' => $payload,
+            'revision' => $revision + 1,
+        ]);
+        $model->title = $request->filled('title') ? (string) $request->input('title') : $model->makeTitle();
+        $model->save();
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'تم حفظ التعديلات على المسودة.',
+            'draft' => array_merge($this->toArray($model), ['payload' => $model->payload]),
+        ]);
     }
 
     public function cleanup(): JsonResponse

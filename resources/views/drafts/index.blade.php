@@ -2,7 +2,7 @@
 
 @section('title', $user->isSystemAdmin() ? 'المسودات والصيانة' : 'مسوداتي')
 @section('page-title', $user->isSystemAdmin() ? 'المسودات والصيانة' : 'مسوداتي')
-@section('page-subtitle', $user->isSystemAdmin() ? 'استعادة ما كتبته قبل انقطاع الكهرباء أو closure المتصفح' : 'مسوداتك المحفوظة تلقائيًا قبل أي حفظ نهائي')
+@section('page-subtitle', $user->isSystemAdmin() ? 'استعادة ما كتبته قبل انقطاع الكهرباء أو إغلاق المتصفح' : 'مسوداتك المحفوظة تلقائيًا قبل أي حفظ نهائي')
 
 @section('content')
     <div class="space-y-6">
@@ -80,6 +80,8 @@
             @include('drafts.partials.maintenance-card')
             @include('drafts.partials.backup-card')
         @endif
+
+        @include('drafts.partials.draft-editor', ['config' => $editor])
     </div>
 @endsection
 
