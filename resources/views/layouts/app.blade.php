@@ -47,7 +47,7 @@
         <aside class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-border bg-sidebar text-sidebar-foreground lg:flex">
             <div class="flex items-center gap-3 border-b border-sidebar-border px-5 py-5">
                 <span class="grid h-10 w-10 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
-                    <i data-lucide="shield-check" class="h-5 w-5"></i>
+                    <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
                 </span>
                 <div>
                     <p class="text-sm font-bold leading-tight">نظام طلبات الإمداد</p>
@@ -88,7 +88,7 @@
             <div class="flex items-center justify-between border-b border-sidebar-border px-5 py-4">
                 <div class="flex items-center gap-3">
                     <span class="grid h-10 w-10 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
-                        <i data-lucide="shield-check" class="h-5 w-5"></i>
+                        <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
                     </span>
                     <div>
                         <p class="text-sm font-bold leading-tight">نظام طلبات الإمداد</p>
