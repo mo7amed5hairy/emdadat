@@ -3,14 +3,14 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * حارس الإغلاق: يمنع طلب مزامنة متأخر من إعادة إنشاء مسودة
- * تم حفظها فعليًا أو تجاهلها بالفعل.
+ * تم حفظها فعليًا أو حذفها بالفعل.
  *
- * يُخزَّن في الكاش (وليس في جدول المسودات) مع انتهاء تلقائي بعد 14 يومًا.
- * ويُستكمل بالحالة finalized/discarded المخزّنة في جدول drafts كحارس احتياطي
- * في حال مسح الكاش.
+ * يُخزَّن في جدول draft_closures الدائم (مع نسخة في الكاش للسرعة)،
+ * لذلك يبقى الحارس حتى لو حُذفت المسودة من جدول drafts أو مُسح الكاش.
  */
 class DraftClosure
 {
@@ -23,19 +23,50 @@ class DraftClosure
 
     public static function close(int $userId, string $uuid, string $reason = 'saved'): void
     {
+        $now = now();
+
+        DB::table('draft_closures')->insertOrIgnore([
+            'user_id' => $userId,
+            'uuid' => $uuid,
+            'reason' => $reason,
+            'closed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('draft_closures')
+            ->where('user_id', $userId)
+            ->where('uuid', $uuid)
+            ->update([
+                'reason' => $reason,
+                'closed_at' => $now,
+                'updated_at' => $now,
+            ]);
+
         Cache::put(self::key($userId, $uuid), [
             'reason' => $reason,
-            'closed_at' => now()->toIso8601String(),
+            'closed_at' => $now->toIso8601String(),
         ], now()->addDays(self::TTL_DAYS));
     }
 
     public static function isClosed(int $userId, string $uuid): bool
     {
-        return Cache::has(self::key($userId, $uuid));
+        if (Cache::has(self::key($userId, $uuid))) {
+            return true;
+        }
+
+        return DB::table('draft_closures')
+            ->where('user_id', $userId)
+            ->where('uuid', $uuid)
+            ->exists();
     }
 
     public static function forget(int $userId, string $uuid): void
     {
         Cache::forget(self::key($userId, $uuid));
+        DB::table('draft_closures')
+            ->where('user_id', $userId)
+            ->where('uuid', $uuid)
+            ->delete();
     }
 }

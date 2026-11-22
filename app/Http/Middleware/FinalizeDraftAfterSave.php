@@ -7,6 +7,7 @@ use App\Support\DraftClosure;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -48,12 +49,10 @@ class FinalizeDraftAfterSave
             ->first();
 
         if ($draft) {
-            $draft->update([
-                'status' => Draft::STATUS_FINALIZED,
-                'finalized_at' => now(),
-                'payload' => [],
-            ]);
-            DraftClosure::close((int) $draft->user_id, $uuid, 'saved');
+            DB::transaction(function () use ($draft, $uuid) {
+                $draft->delete();
+                DraftClosure::close((int) $draft->user_id, $uuid, 'saved');
+            });
         }
 
         return $response;

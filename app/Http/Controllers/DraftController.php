@@ -8,6 +8,7 @@ use App\Support\DraftClosure;
 use App\Support\DraftErrorTranslator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
@@ -174,14 +175,15 @@ class DraftController extends Controller
             return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
         }
 
-        $model->update([
-            'status' => Draft::STATUS_DISCARDED,
-            'finalized_at' => now(),
-            'payload' => [],
-        ]);
-        DraftClosure::close((int) $model->user_id, $model->uuid, 'discarded');
+        $userId = (int) $model->user_id;
+        $uuid = $model->uuid;
 
-        return response()->json(['ok' => true, 'message' => 'تم حذف المسودة.']);
+        DB::transaction(function () use ($model, $userId, $uuid) {
+            $model->delete();
+            DraftClosure::close($userId, $uuid, 'discarded');
+        });
+
+        return response()->json(['ok' => true, 'message' => 'تم حذف المسودة نهائيًا من قاعدة البيانات.']);
     }
 
     public function finalizeActive(Request $request): JsonResponse
@@ -206,12 +208,10 @@ class DraftController extends Controller
                 continue;
             }
 
-            $draft->update([
-                'status' => Draft::STATUS_FINALIZED,
-                'finalized_at' => now(),
-                'payload' => [],
-            ]);
-            DraftClosure::close((int) $draft->user_id, $uuid, 'saved');
+            DB::transaction(function () use ($draft, $uuid) {
+                $draft->delete();
+                DraftClosure::close((int) $draft->user_id, $uuid, 'saved');
+            });
             $count++;
         }
 
@@ -259,14 +259,24 @@ class DraftController extends Controller
     public function cleanup(): JsonResponse
     {
         $cutoff = now()->subDays(30);
-        $deleted = Draft::query()
+        $drafts = Draft::query()
             ->where(function ($q) use ($cutoff) {
                 $q->where('status', '!=', Draft::STATUS_PENDING)
                     ->where('finalized_at', '<', $cutoff);
             })->orWhere(function ($q) use ($cutoff) {
                 $q->where('status', Draft::STATUS_PENDING)
                     ->where('updated_at', '<', $cutoff);
-            })->delete();
+            })->get();
+
+        $deleted = 0;
+        DB::transaction(function () use ($drafts, &$deleted) {
+            foreach ($drafts as $draft) {
+                $reason = $draft->status === Draft::STATUS_PENDING ? 'cleanup' : $draft->status;
+                DraftClosure::close((int) $draft->user_id, $draft->uuid, $reason);
+                $draft->delete();
+                $deleted++;
+            }
+        });
 
         return response()->json(['ok' => true, 'deleted' => $deleted, 'message' => 'تم تنظيف المسودات القديمة.']);
     }

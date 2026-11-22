@@ -107,11 +107,7 @@ class DraftFinalizer
                 /** @var \Illuminate\Http\JsonResponse $response */
                 $response = app()->call([$controller, $config['method']], ['request' => $request]);
 
-                $draft->update([
-                    'status' => Draft::STATUS_FINALIZED,
-                    'finalized_at' => now(),
-                    'payload' => [],
-                ]);
+                $draft->delete();
 
                 return $response;
             });
