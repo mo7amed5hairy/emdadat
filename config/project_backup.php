@@ -3,7 +3,7 @@
 return [
     'enabled' => env('PROJECT_BACKUP_ENABLED', true),
 
-    'path' => env('PROJECT_BACKUP_PATH', 'C:/Backups/' . env('APP_NAME', 'emdadat')),
+    'path' => env('PROJECT_BACKUP_PATH', 'C:/Backups/emdadat'),
 
     'retention_days' => (int) env('PROJECT_BACKUP_RETENTION_DAYS', 14),
 

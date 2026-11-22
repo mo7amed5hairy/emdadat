@@ -161,7 +161,7 @@ class ProjectBackupService
             return ['ok' => false, 'message' => 'لا توجد نسخة احتياطية لنسخها.'];
         }
 
-        $project = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) config('app.name', 'emdadat'));
+        $project = basename($this->backupPath());
         $target = 'E:' . DIRECTORY_SEPARATOR . $project . '_backups';
 
         if (! is_dir('E:' . DIRECTORY_SEPARATOR)) {
