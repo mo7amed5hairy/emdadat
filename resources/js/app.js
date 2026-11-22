@@ -483,6 +483,7 @@ function initDeleteHandlers(getRefresh) {
         if (!btn) return;
         const url = btn.getAttribute('data-delete-url');
         showConfirm('هل أنت متأكد من حذف هذا السجل؟', async () => {
+            setButtonLoading(btn, 'جارٍ الحذف...');
             try {
                 const result = await request(url, { method: 'DELETE' });
                 if (result && result.ok === false) {
@@ -493,15 +494,18 @@ function initDeleteHandlers(getRefresh) {
                 if (getRefresh) getRefresh().refresh();
             } catch (err) {
                 if (!/Session expired/.test(err.message)) toast('تعذر الحذف، حاول مرة أخرى.', 'error');
+            } finally {
+                clearButtonLoading(btn);
             }
         });
     });
 }
 
 /* ---------- حقول النماذج ---------- */
-function showFieldError(id, message) {
-    const input = document.getElementById(id);
-    if (!input) return;
+function showFieldError(idOrElement, message) {
+    /* يقبل إما id أو عنصر DOM مباشرة (بعض النماذج تمرّر العنصر نفسه) */
+    const input = typeof idOrElement === 'string' ? document.getElementById(idOrElement) : idOrElement;
+    if (!input || !input.closest) return;
     let err = input.closest('.field-wrap')?.querySelector('.field-error');
     if (!err) {
         err = document.createElement('p');
@@ -725,6 +729,53 @@ function attachQuickAdd(containerSelector, selectRefOrFn, config) {
     });
 }
 
+/* ---------- منع الضغط المكرر على الأزرار ---------- */
+function setButtonLoading(btn, text) {
+    if (!btn || btn.disabled === true || btn.dataset.loading === '1') return;
+    if (/spinner|جارٍ|جاري التحميل|loading/i.test(btn.innerHTML)) return;
+
+    btn.dataset.loadingHtml = btn.innerHTML;
+    btn.dataset.loading = '1';
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.classList.add('is-loading');
+
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner';
+    btn.textContent = '';
+    btn.appendChild(spinner);
+    btn.appendChild(document.createTextNode(' ' + (text || 'جارٍ التحميل...')));
+}
+
+function clearButtonLoading(btn) {
+    if (!btn || btn.dataset.loading !== '1') return;
+    if (btn.dataset.loadingHtml !== undefined) btn.innerHTML = btn.dataset.loadingHtml;
+    delete btn.dataset.loadingHtml;
+    delete btn.dataset.loading;
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    btn.classList.remove('is-loading');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+}
+
+/* زر Submit في أي فورم: يعمل بعد معالجات الصفحة، فما يكتبش فوق spinner موجود. */
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form || !form.querySelector) return;
+    const btn = e.submitter && form.contains(e.submitter)
+        ? e.submitter
+        : form.querySelector('[type="submit"]:not([disabled])');
+    if (!btn) return;
+    setButtonLoading(btn, btn.dataset.loadingText || 'جارٍ التحميل...');
+});
+
+/* أزرار الإجراءات اللي ما بتعملش submit (المسودات/النسخ الاحتياطي). */
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-draft-action], [data-bulk-action]');
+    if (!btn) return;
+    setButtonLoading(btn, btn.dataset.loadingText || 'جارٍ التحميل...');
+});
+
 /* ---------- تصدير للأدوات العامة ---------- */
 window.emdadat = {
     formatMoney,
@@ -744,4 +795,6 @@ window.emdadat = {
     displayErrors,
     attachQuickAdd,
     whenReady,
+    setButtonLoading,
+    clearButtonLoading,
 };

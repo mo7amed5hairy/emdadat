@@ -98,7 +98,11 @@
                     : 'هل تريد استعادة كل ' + label + ' وتخزينها في قاعدة البيانات؟';
 
                 if (!window.confirm(question)) return;
-                bulk.disabled = true;
+                if (window.emdadat) {
+                    window.emdadat.setButtonLoading(bulk, action === 'discard-all' ? 'جارٍ الحذف...' : 'جارٍ الاستعادة...');
+                } else {
+                    bulk.disabled = true;
+                }
 
                 fetch(bulk.dataset.url, {
                     method: 'POST',
@@ -120,11 +124,13 @@
                         window.location.reload();
                     } else {
                         bulk.disabled = false;
+                        if (window.emdadat) window.emdadat.clearButtonLoading(bulk);
                         window.alert(res.d.message || 'تعذر تنفيذ الطلب.');
                     }
                 })
                 .catch(function () {
                     bulk.disabled = false;
+                    if (window.emdadat) window.emdadat.clearButtonLoading(bulk);
                     window.alert('تعذر تنفيذ الطلب، حاول مرة أخرى.');
                 });
                 return;
@@ -142,6 +148,9 @@
                     ? 'هل تريد حذف هذه المسودة نهائيًا؟'
                     : 'هل تريد استعادة هذه المسودة وتخزينها في قاعدة البيانات؟';
                 if (!window.confirm(question)) return;
+                if (window.emdadat) {
+                    window.emdadat.setButtonLoading(btn, isDelete ? 'جارٍ الحذف...' : 'جارٍ الاستعادة...');
+                }
 
                 fetch(url, {
                     method: 'POST',
@@ -154,10 +163,14 @@
                         if (window.emdadatDraftsAPI) window.emdadatDraftsAPI.discard(uuid);
                         window.location.reload();
                     } else {
+                        if (window.emdadat) window.emdadat.clearButtonLoading(btn);
                         window.alert(res.d.message || 'تعذر تنفيذ الطلب.');
                     }
                 })
-                .catch(function () { window.alert('تعذر تنفيذ الطلب، حاول مرة أخرى.'); });
+                .catch(function () {
+                    if (window.emdadat) window.emdadat.clearButtonLoading(btn);
+                    window.alert('تعذر تنفيذ الطلب، حاول مرة أخرى.');
+                });
             }
         });
     </script>

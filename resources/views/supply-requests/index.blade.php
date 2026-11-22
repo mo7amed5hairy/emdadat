@@ -705,6 +705,9 @@
 
                 function applyPermitPermissions(form) {
                     const pf = D.permitPermittedFields;
+                    /* مثل صفحة الإذونات تمامًا: حقل المستخدم يُخفى لمن لديه صلاحيات كاملة */
+                    const userWrap = form.querySelector(".field-wrap-user");
+                    if (userWrap) userWrap.style.display = pf === null ? "none" : "";
                     if (!pf) return;
                     const allowed = new Set(pf);
                     Object.entries(permitFieldMap).forEach(([field, selector]) => {
@@ -883,17 +886,18 @@
                 async function submitPermitBlock(block, btn) {
                     const inst = block._permitInst;
                     const data = {
-                        assigned_to: block.querySelector(".ss-user-slot > div")?.dataset.value || "",
+                        assigned_to: block.querySelector(".ss-user-slot")?.dataset.value || "",
                         delivery_amount: block.querySelector(".amount-input")?.value || "",
                         supply_request_number: inst.supplyInput?.value.trim() || "",
                         delivery_permit_number: block.querySelector(".note-no-input")?.value.trim() || "",
                         issue_date: block.querySelector(".issue-date-input")?.value || "",
-                        company_id: block.querySelector(".ss-company-slot > div")?.dataset.value || "",
+                        company_id: block.querySelector(".ss-company-slot")?.dataset.value || "",
                         form_date: block.querySelector(".form-date-input")?.value || "",
                         status: block.querySelector(".status-select")?.value || "",
                         fully_delivered: block.querySelector(".fully-delivered-chk")?.checked ? 1 : 0,
                     };
 
+                    E.clearFieldErrors(block.querySelector(".add-form-inner"));
                     btn.disabled = true;
                     const originalHtml = btn.innerHTML;
                     btn.innerHTML = '<span class="spinner"></span> جارٍ الحفظ...';

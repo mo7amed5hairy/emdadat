@@ -102,11 +102,16 @@ body {
 .spinner {
     width: 16px;
     height: 16px;
-    border: 2px solid rgb(248 253 252 / 0.35);
-    border-top-color: rgb(248 253 252);
+    border: 2px solid currentColor;
+    border-top-color: transparent;
     border-radius: 9999px;
     animation: ocSpin 0.6s linear infinite;
     display: inline-block;
+}
+
+.is-loading {
+    cursor: wait;
+    opacity: 0.85;
 }
 
 /* ===== الطباعة ===== */

@@ -16,7 +16,8 @@
     <script>
         document.getElementById('drafts-cleanup-btn')?.addEventListener('click', function () {
             const btn = this;
-            btn.disabled = true;
+            if (window.emdadat) window.emdadat.setButtonLoading(btn, 'جارٍ التنفيذ...');
+            else btn.disabled = true;
             const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             fetch('{{ route('drafts.cleanup') }}', {
                 method: 'POST',
@@ -32,7 +33,10 @@
                 const out = document.getElementById('drafts-cleanup-result');
                 if (out) out.textContent = 'تعذر التنظيف، حاول مرة أخرى.';
             })
-            .finally(function () { btn.disabled = false; });
+            .finally(function () {
+                if (window.emdadat) window.emdadat.clearButtonLoading(btn);
+                else btn.disabled = false;
+            });
         });
     </script>
 @endpush

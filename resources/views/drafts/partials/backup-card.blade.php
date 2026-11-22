@@ -52,7 +52,8 @@
 
             function post(url, btn) {
                 if (!btn) return;
-                btn.disabled = true;
+                if (window.emdadat) window.emdadat.setButtonLoading(btn, 'جارٍ التنفيذ...');
+                else btn.disabled = true;
                 fetch(url, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -64,7 +65,10 @@
                     if (res.d.ok) loadStatus();
                 })
                 .catch(function () { show('تعذر تنفيذ الطلب، حاول مرة أخرى.', true); })
-                .finally(function () { btn.disabled = false; });
+                .finally(function () {
+                    if (window.emdadat) window.emdadat.clearButtonLoading(btn);
+                    else btn.disabled = false;
+                });
             }
 
             document.getElementById('backup-now-btn')?.addEventListener('click', function () { post('{{ route('backup.now') }}', this); });
