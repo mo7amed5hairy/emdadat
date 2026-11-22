@@ -15,10 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
             'screens' => \App\Http\Middleware\RestrictToPermittedScreens::class,
+            'draft.admin' => \App\Http\Middleware\DraftAdminMiddleware::class,
         ]);
 
         $middleware->web(append: [
             \App\Http\Middleware\NoCache::class,
+            \App\Http\Middleware\FinalizeDraftAfterSave::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

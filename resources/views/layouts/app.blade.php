@@ -9,7 +9,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/drafts.js'])
+    <script>
+        window.emdadatDrafts = {
+            userId: {{ auth()->id() ?? 'null' }},
+            routes: {
+                mine: "{{ route('drafts.mine') }}",
+                sync: "{{ route('drafts.sync') }}",
+                payload: "{{ route('drafts.payload', ':uuid') }}",
+                finalizeActive: "{{ route('drafts.finalize-active') }}",
+            },
+        };
+    </script>
 </head>
 <body class="bg-background text-foreground antialiased">
     <div class="flex min-h-screen bg-background">
@@ -26,6 +37,7 @@
                 ['route' => 'financial-links.index', 'label' => 'الارتباط المالي', 'icon' => 'link', 'href' => route('financial-links.index')],
                 ['route' => 'companies.index', 'label' => 'الشركات', 'icon' => 'factory', 'href' => route('companies.index')],
                 ['route' => 'users.index', 'label' => 'إدارة المستخدمين', 'icon' => 'users', 'href' => route('users.index'), 'admin' => true],
+                ['route' => 'drafts.index', 'label' => 'المسودات والصيانة', 'icon' => 'file-clock', 'href' => route('drafts.index'), 'always' => true],
             ];
             $allowedScreens = auth()->user()?->permittedScreens();
             $current = request()->route() ? request()->route()->getName() : '';
@@ -48,7 +60,7 @@
                     @if (!empty($item['admin']) && !auth()->user()->is_admin)
                         @continue
                     @endif
-                    @if ($allowedScreens !== null && (!isset($item['screen']) || !in_array($item['screen'], $allowedScreens, true)))
+                    @if ($allowedScreens !== null && empty($item['always']) && (!isset($item['screen']) || !in_array($item['screen'], $allowedScreens, true)))
                         @continue
                     @endif
                     <a href="{{ $item['href'] }}"
@@ -92,7 +104,7 @@
                     @if (!empty($item['admin']) && !auth()->user()->is_admin)
                         @continue
                     @endif
-                    @if ($allowedScreens !== null && (!isset($item['screen']) || !in_array($item['screen'], $allowedScreens, true)))
+                    @if ($allowedScreens !== null && empty($item['always']) && (!isset($item['screen']) || !in_array($item['screen'], $allowedScreens, true)))
                         @continue
                     @endif
                     <a href="{{ $item['href'] }}"

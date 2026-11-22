@@ -1,0 +1,300 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Draft;
+use App\Services\DraftFinalizer;
+use App\Support\DraftClosure;
+use App\Support\DraftErrorTranslator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
+
+class DraftController extends Controller
+{
+    private const MAX_PAYLOAD_BYTES = 65536;
+
+    public function index(): View
+    {
+        $user = auth()->user();
+        $mine = Draft::query()
+            ->forUser((int) $user->id)
+            ->pending()
+            ->latest('updated_at')
+            ->get();
+
+        $others = $user->is_admin
+            ? Draft::query()->pending()->where('user_id', '!=', $user->id)->latest('updated_at')->get()
+            : collect();
+
+        return view('drafts.index', compact('mine', 'others', 'user'));
+    }
+
+    public function mine(): JsonResponse
+    {
+        $drafts = Draft::query()
+            ->forUser((int) auth()->id())
+            ->pending()
+            ->latest('updated_at')
+            ->get()
+            ->map(fn (Draft $draft) => $this->toArray($draft));
+
+        return response()->json(['ok' => true, 'drafts' => $drafts]);
+    }
+
+    public function payload(Request $request, string $draft): JsonResponse
+    {
+        $model = $this->findOwned($draft);
+
+        if (! $model) {
+            return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'draft' => [
+                'uuid' => $model->uuid,
+                'type' => $model->type,
+                'revision' => $model->revision,
+                'payload' => $model->payload,
+            ],
+        ]);
+    }
+
+    public function sync(Request $request): JsonResponse
+    {
+        $data = $request->only(['uuid', 'type', 'payload', 'revision']);
+
+        $errors = DraftErrorTranslator::validate($data, [
+            'uuid' => ['required', 'string', 'uuid'],
+            'type' => ['required', 'string', 'in:' . implode(',', array_keys(Draft::TYPES))],
+            'revision' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'payload' => ['required', 'array'],
+            'payload.fields' => ['sometimes', 'array'],
+            'payload.selects' => ['sometimes', 'array'],
+        ]);
+
+        if ($errors) {
+            return response()->json([
+                'ok' => false,
+                'message' => DraftErrorTranslator::first($errors),
+                'errors' => $errors,
+            ], 422);
+        }
+
+        $payload = $data['payload'];
+        $encoded = json_encode($payload);
+        if ($encoded === false || strlen($encoded) > self::MAX_PAYLOAD_BYTES) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'حجم المسودة كبير جدًا، قسّم البيانات وحاول مرة أخرى.',
+            ], 422);
+        }
+
+        $userId = (int) auth()->id();
+        $uuid = (string) $data['uuid'];
+
+        if (DraftClosure::isClosed($userId, $uuid)) {
+            return response()->json(['ok' => true, 'closed' => true, 'message' => 'تم حفظ هذه البيانات بالفعل.']);
+        }
+
+        $existing = Draft::query()->where('uuid', $uuid)->first();
+
+        if ($existing && (int) $existing->user_id !== $userId) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'معرّف المسودة غير صالح.',
+                'errors' => ['uuid' => ['معرّف المسودة غير صالح.']],
+            ], 422);
+        }
+
+        if ($existing && $existing->status !== Draft::STATUS_PENDING) {
+            DraftClosure::close($userId, $uuid, $existing->status);
+
+            return response()->json(['ok' => true, 'closed' => true, 'message' => 'تم إنهاء هذه المسودة مسبقًا.']);
+        }
+
+        $revision = (int) $data['revision'];
+
+        if ($existing) {
+            if ($revision <= (int) $existing->revision) {
+                return response()->json([
+                    'ok' => true,
+                    'stale' => true,
+                    'revision' => (int) $existing->revision,
+                ]);
+            }
+
+            $existing->update([
+                'type' => $data['type'],
+                'payload' => $payload,
+                'revision' => $revision,
+            ]);
+            $draft = $existing;
+        } else {
+            $draft = Draft::create([
+                'uuid' => $uuid,
+                'user_id' => $userId,
+                'type' => $data['type'],
+                'payload' => $payload,
+                'revision' => $revision,
+                'status' => Draft::STATUS_PENDING,
+            ]);
+        }
+
+        $draft->update(['title' => $draft->makeTitle()]);
+
+        return response()->json([
+            'ok' => true,
+            'closed' => false,
+            'revision' => (int) $draft->revision,
+            'draft' => $this->toArray($draft),
+        ]);
+    }
+
+    public function finalize(Request $request, string $draft, DraftFinalizer $finalizer): JsonResponse
+    {
+        $model = $this->findOwned($draft);
+
+        if (! $model) {
+            return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
+        }
+
+        $result = $finalizer->finalize($model);
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function discard(Request $request, string $draft): JsonResponse
+    {
+        $model = $this->findOwned($draft);
+
+        if (! $model) {
+            return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
+        }
+
+        $model->update([
+            'status' => Draft::STATUS_DISCARDED,
+            'finalized_at' => now(),
+            'payload' => [],
+        ]);
+        DraftClosure::close((int) $model->user_id, $model->uuid, 'discarded');
+
+        return response()->json(['ok' => true, 'message' => 'تم حذف المسودة.']);
+    }
+
+    public function finalizeActive(Request $request): JsonResponse
+    {
+        $uuids = $request->input('uuids', []);
+        if (! is_array($uuids)) {
+            $uuids = [];
+        }
+
+        $count = 0;
+        foreach (array_unique(array_filter($uuids, 'is_string')) as $uuid) {
+            if (! \Illuminate\Support\Str::isUuid($uuid)) {
+                continue;
+            }
+            $draft = Draft::query()
+                ->forUser((int) auth()->id())
+                ->where('uuid', $uuid)
+                ->pending()
+                ->first();
+
+            if (! $draft) {
+                continue;
+            }
+
+            $draft->update([
+                'status' => Draft::STATUS_FINALIZED,
+                'finalized_at' => now(),
+                'payload' => [],
+            ]);
+            DraftClosure::close((int) $draft->user_id, $uuid, 'saved');
+            $count++;
+        }
+
+        return response()->json(['ok' => true, 'closed' => $count]);
+    }
+
+    public function update(Request $request, string $draft): JsonResponse
+    {
+        $model = $this->findOwned($draft);
+
+        if (! $model) {
+            return response()->json(['ok' => false, 'message' => 'المسودة غير موجودة.'], 404);
+        }
+
+        $errors = DraftErrorTranslator::validate($request->only(['title', 'fields']), [
+            'title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'fields' => ['sometimes', 'array'],
+        ]);
+
+        if ($errors) {
+            return response()->json([
+                'ok' => false,
+                'message' => DraftErrorTranslator::first($errors),
+                'errors' => $errors,
+            ], 422);
+        }
+
+        $payload = $model->payload;
+        if ($request->has('fields')) {
+            $payload['fields'] = array_replace($payload['fields'] ?? [], $request->input('fields', []));
+        }
+        $model->update([
+            'payload' => $payload,
+            'revision' => (int) $model->revision + 1,
+        ]);
+        if ($request->filled('title')) {
+            $model->update(['title' => $request->input('title')]);
+        } else {
+            $model->update(['title' => $model->makeTitle()]);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'تم تعديل المسودة.', 'draft' => $this->toArray($model)]);
+    }
+
+    public function cleanup(): JsonResponse
+    {
+        $cutoff = now()->subDays(30);
+        $deleted = Draft::query()
+            ->where(function ($q) use ($cutoff) {
+                $q->where('status', '!=', Draft::STATUS_PENDING)
+                    ->where('finalized_at', '<', $cutoff);
+            })->orWhere(function ($q) use ($cutoff) {
+                $q->where('status', Draft::STATUS_PENDING)
+                    ->where('updated_at', '<', $cutoff);
+            })->delete();
+
+        return response()->json(['ok' => true, 'deleted' => $deleted, 'message' => 'تم تنظيف المسودات القديمة.']);
+    }
+
+    private function findOwned(string $uuid): ?Draft
+    {
+        if (! \Illuminate\Support\Str::isUuid($uuid)) {
+            return null;
+        }
+
+        $query = Draft::query()->where('uuid', $uuid)->pending();
+        $user = auth()->user();
+        if (! $user->is_admin) {
+            $query->forUser((int) $user->id);
+        }
+
+        return $query->first();
+    }
+
+    private function toArray(Draft $draft): array
+    {
+        return [
+            'uuid' => $draft->uuid,
+            'type' => $draft->type,
+            'type_label' => $draft->type_label,
+            'title' => $draft->title ?: $draft->makeTitle(),
+            'revision' => (int) $draft->revision,
+            'updated_at' => $draft->updated_at?->toIso8601String(),
+        ];
+    }
+}

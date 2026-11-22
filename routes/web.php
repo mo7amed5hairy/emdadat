@@ -8,6 +8,7 @@ use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DeliveryPermitReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DraftController;
 use App\Http\Controllers\FinancialLinkController;
 use App\Http\Controllers\HospitalController;
 use App\Http\Controllers\PricedDeliveryPermitController;
@@ -85,5 +86,26 @@ Route::middleware(['auth', 'screens'])->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | المسودات — مجموعة مستقلة عن middleware الشاشات حتى يستطيع كل مستخدم
+ | حفظ واستعادة مسوداته حتى لو كانت صلاحيته مقصورة على شاشة واحدة.
+ |--------------------------------------------------------------------------
+ */
+Route::middleware('auth')->group(function () {
+    Route::get('/drafts', [DraftController::class, 'index'])->name('drafts.index');
+    Route::get('/drafts/mine', [DraftController::class, 'mine'])->name('drafts.mine');
+    Route::post('/drafts/sync', [DraftController::class, 'sync'])->name('drafts.sync');
+    Route::post('/drafts/finalize-active', [DraftController::class, 'finalizeActive'])->name('drafts.finalize-active');
+    Route::get('/drafts/{draft}/payload', [DraftController::class, 'payload'])->name('drafts.payload');
+    Route::post('/drafts/{draft}/finalize', [DraftController::class, 'finalize'])->name('drafts.finalize');
+    Route::post('/drafts/{draft}/discard', [DraftController::class, 'discard'])->name('drafts.discard');
+    Route::put('/drafts/{draft}', [DraftController::class, 'update'])->name('drafts.update');
+
+    Route::middleware('draft.admin')->group(function () {
+        Route::post('/drafts/cleanup', [DraftController::class, 'cleanup'])->name('drafts.cleanup');
     });
 });
