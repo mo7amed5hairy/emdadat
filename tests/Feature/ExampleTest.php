@@ -12,8 +12,9 @@ class ExampleTest extends TestCase
      */
     public function test_the_application_returns_a_successful_response(): void
     {
+        // الصفحة الرئيسية تتطلب تسجيل الدخول، فالسلوك الصحيح هو التحويل لصفحة الدخول.
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertStatus(302);
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DeliveryPermitReportController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\FinancialLinkController;
@@ -107,5 +108,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('draft.admin')->group(function () {
         Route::post('/drafts/cleanup', [DraftController::class, 'cleanup'])->name('drafts.cleanup');
+        Route::get('/backup/status', [BackupController::class, 'status'])->name('backup.status');
+        Route::post('/backup/now', [BackupController::class, 'now'])->name('backup.now');
+        Route::post('/backup/external', [BackupController::class, 'external'])->name('backup.external');
     });
 });
