@@ -46,9 +46,7 @@
         <!-- ===== الشريط الجانبي (سطح المكتب) ===== -->
         <aside class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-border bg-sidebar text-sidebar-foreground lg:flex">
             <div class="flex items-center gap-3 border-b border-sidebar-border px-5 py-5">
-                <span class="grid h-10 w-10 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
-                    <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
-                </span>
+                <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-12 w-12 shrink-0 rounded-full object-cover" />
                 <div>
                     <p class="text-sm font-bold leading-tight">نظام طلبات الإمداد</p>
                     <p class="text-[11px] opacity-70">إدارة التوريدات - مستشفيات جامعة عين شمس</p>
@@ -87,9 +85,7 @@
         <aside id="mobile-drawer" class="fixed inset-y-0 right-0 z-50 hidden w-64 flex-col bg-sidebar text-sidebar-foreground shadow-card lg:hidden">
             <div class="flex items-center justify-between border-b border-sidebar-border px-5 py-4">
                 <div class="flex items-center gap-3">
-                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
-                        <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
-                    </span>
+                    <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-12 w-12 shrink-0 rounded-full object-cover" />
                     <div>
                         <p class="text-sm font-bold leading-tight">نظام طلبات الإمداد</p>
                         <p class="text-[11px] opacity-70">إدارة التوريدات - مستشفيات جامعة عين شمس</p>
