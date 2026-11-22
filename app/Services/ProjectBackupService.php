@@ -151,34 +151,6 @@ class ProjectBackupService
         ];
     }
 
-    /**
-     * نسخ آخر أرشيف إلى مجلد محلي إضافي داخل C:\Backups.
-     */
-    public function copyToSecondary(): array
-    {
-        $status = $this->status();
-        if (! $status['latest']) {
-            return ['ok' => false, 'message' => 'لا توجد نسخة احتياطية لنسخها.'];
-        }
-
-        $source = $status['path'] . DIRECTORY_SEPARATOR . $status['latest']['file'];
-        $target = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, (string) config('project_backup.copy_path'));
-        $target = rtrim($target, DIRECTORY_SEPARATOR);
-
-        try {
-            File::ensureDirectoryExists($target, 0775, true);
-            if (! File::isWritable($target)) {
-                throw new \RuntimeException('مجلد النسخ الإضافي غير قابل للكتابة.');
-            }
-
-            File::copy($source, $target . DIRECTORY_SEPARATOR . $status['latest']['file'], true);
-
-            return ['ok' => true, 'message' => 'تم نسخ آخر أرشيف إلى ' . $target . '.'];
-        } catch (Throwable $e) {
-            return ['ok' => false, 'message' => 'تعذر نسخ الأرشيف: ' . $e->getMessage()];
-        }
-    }
-
     private function dumpDatabase(string $output): array
     {
         $connection = config('database.connections.mysql');

@@ -18,11 +18,4 @@ class BackupController extends Controller
 
         return response()->json($result, ! empty($result['ok']) ? 200 : 422);
     }
-
-    public function copySecondary(ProjectBackupService $service): JsonResponse
-    {
-        $result = $service->copyToSecondary();
-
-        return response()->json($result, ! empty($result['ok']) ? 200 : 422);
-    }
 }

@@ -9,10 +9,6 @@
                 class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground transition-opacity hover:opacity-90">
                 <i data-lucide="database-backup" class="h-4 w-4"></i> نسخة احتياطية الآن
             </button>
-            <button type="button" id="backup-copy-btn"
-                class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[12px] font-bold text-foreground transition-colors hover:bg-accent">
-                <i data-lucide="copy" class="h-4 w-4"></i> نسخ إلى طلبات الإمداد
-            </button>
         </div>
     </div>
 
@@ -72,7 +68,6 @@
             }
 
             document.getElementById('backup-now-btn')?.addEventListener('click', function () { post('{{ route('backup.now') }}', this); });
-            document.getElementById('backup-copy-btn')?.addEventListener('click', function () { post('{{ route('backup.copy') }}', this); });
             loadStatus();
         })();
     </script>
