@@ -23,7 +23,19 @@
                     <h2 class="text-[15px] font-bold text-foreground">مسوداتي</h2>
                     <p class="mt-0.5 text-[12px] text-muted-foreground">تظهر هنا البيانات التي لم تُحفظ بعد.</p>
                 </div>
-                <span class="rounded-lg bg-muted px-3 py-1.5 text-[12px] font-bold text-muted-foreground">{{ $mine->count() }}</span>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <span class="rounded-lg bg-muted px-3 py-1.5 text-[12px] font-bold text-muted-foreground">{{ $mine->count() }}</span>
+                    @if ($mine->isNotEmpty())
+                        <button type="button" data-bulk-action="finalize-all" data-scope="mine" data-url="{{ route('drafts.finalize-all') }}"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground transition-opacity hover:opacity-90">
+                            <i data-lucide="database" class="h-4 w-4"></i> استعادة الكل
+                        </button>
+                        <button type="button" data-bulk-action="discard-all" data-scope="mine" data-url="{{ route('drafts.discard-all') }}"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-[12px] font-bold text-destructive transition-colors hover:bg-destructive/10">
+                            <i data-lucide="trash-2" class="h-4 w-4"></i> حذف الكل
+                        </button>
+                    @endif
+                </div>
             </div>
 
             @if ($mine->isEmpty())
@@ -42,8 +54,19 @@
 
         @if ($user->isSystemAdmin() && $others->isNotEmpty())
             <section class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-                <div class="border-b border-border px-5 py-4">
+                <div class="flex items-center justify-between border-b border-border px-5 py-4">
                     <h2 class="text-[15px] font-bold text-foreground">مسودات المستخدمين الآخرين</h2>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <span class="rounded-lg bg-muted px-3 py-1.5 text-[12px] font-bold text-muted-foreground">{{ $others->count() }}</span>
+                        <button type="button" data-bulk-action="finalize-all" data-scope="others" data-url="{{ route('drafts.finalize-all') }}"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground transition-opacity hover:opacity-90">
+                            <i data-lucide="database" class="h-4 w-4"></i> استعادة الكل
+                        </button>
+                        <button type="button" data-bulk-action="discard-all" data-scope="others" data-url="{{ route('drafts.discard-all') }}"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-[12px] font-bold text-destructive transition-colors hover:bg-destructive/10">
+                            <i data-lucide="trash-2" class="h-4 w-4"></i> حذف الكل
+                        </button>
+                    </div>
                 </div>
                 <div class="divide-y divide-border">
                     @foreach ($others as $draft)
@@ -63,23 +86,63 @@
 @push('scripts')
     <script>
         document.addEventListener('click', function (e) {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            const bulk = e.target.closest('[data-bulk-action]');
+            if (bulk) {
+                const action = bulk.dataset.bulkAction;
+                const scope = bulk.dataset.scope;
+                const label = scope === 'others' ? 'مسودات المستخدمين الآخرين' : 'مسوداتك';
+                const question = action === 'discard-all'
+                    ? 'هل تريد حذف كل ' + label + ' نهائيًا؟'
+                    : 'هل تريد استعادة كل ' + label + ' وتخزينها في قاعدة البيانات؟';
+
+                if (!window.confirm(question)) return;
+                bulk.disabled = true;
+
+                fetch(bulk.dataset.url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                    },
+                    body: JSON.stringify({ scope: scope }),
+                })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+                .then(function (res) {
+                    if (res.d.ok) {
+                        (res.d.uuids || []).forEach(function (uuid) {
+                            if (window.emdadatDraftsAPI) window.emdadatDraftsAPI.discard(uuid);
+                        });
+                        if (res.d.failed > 0) window.alert(res.d.message || 'بعض المسودات لم تُستعاد.');
+                        window.location.reload();
+                    } else {
+                        bulk.disabled = false;
+                        window.alert(res.d.message || 'تعذر تنفيذ الطلب.');
+                    }
+                })
+                .catch(function () {
+                    bulk.disabled = false;
+                    window.alert('تعذر تنفيذ الطلب، حاول مرة أخرى.');
+                });
+                return;
+            }
+
             const btn = e.target.closest('[data-draft-action]');
             if (!btn) return;
             const uuid = btn.dataset.uuid;
             const action = btn.dataset.draftAction;
             const url = btn.dataset.url;
-            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const isDelete = action === 'discard';
 
-            if (action === 'restore') {
-                if (window.emdadatDraftsAPI) window.emdadatDraftsAPI.restore(uuid);
-                setTimeout(function () {
-                    window.location.href = btn.dataset.target + '?draft=' + encodeURIComponent(uuid);
-                }, 250);
-                return;
-            }
+            if (isDelete || action === 'finalize') {
+                const question = isDelete
+                    ? 'هل تريد حذف هذه المسودة نهائيًا؟'
+                    : 'هل تريد استعادة هذه المسودة وتخزينها في قاعدة البيانات؟';
+                if (!window.confirm(question)) return;
 
-            if (action === 'discard' || action === 'finalize') {
-                if (!window.confirm(action === 'discard' ? 'هل تريد حذف هذه المسودة نهائيًا؟' : 'هل تريد تحويل المسودة إلى سجل حقيقي؟')) return;
                 fetch(url, {
                     method: 'POST',
                     credentials: 'same-origin',

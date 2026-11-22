@@ -167,6 +167,61 @@ class DraftController extends Controller
         return response()->json($result, $result['ok'] ? 200 : 422);
     }
 
+    public function finalizeAll(Request $request, DraftFinalizer $finalizer): JsonResponse
+    {
+        $drafts = $this->scopedPending($this->scopeFromRequest($request))->get();
+
+        $restored = [];
+        $failed = [];
+
+        foreach ($drafts as $draft) {
+            $result = $finalizer->finalize($draft);
+            if ($result['ok']) {
+                $restored[] = $draft->uuid;
+            } else {
+                $failed[] = ['uuid' => $draft->uuid, 'message' => $result['message']];
+            }
+        }
+
+        $message = count($restored)
+            ? 'تمت استعادة ' . count($restored) . ' مسودة وتخزينها في قاعدة البيانات.'
+            : 'لا توجد مسودات تمت استعادتها.';
+        if ($failed !== []) {
+            $message .= ' تعذرت استعادة ' . count($failed) . ' مسودة.';
+        }
+
+        return response()->json([
+            'ok' => true,
+            'restored' => count($restored),
+            'failed' => count($failed),
+            'uuids' => $restored,
+            'errors' => $failed,
+            'message' => $message,
+        ]);
+    }
+
+    public function discardAll(Request $request): JsonResponse
+    {
+        $drafts = $this->scopedPending($this->scopeFromRequest($request))->get();
+        $uuids = $drafts->pluck('uuid')->all();
+
+        DB::transaction(function () use ($drafts) {
+            foreach ($drafts as $draft) {
+                DraftClosure::close((int) $draft->user_id, $draft->uuid, 'discarded');
+                $draft->delete();
+            }
+        });
+
+        return response()->json([
+            'ok' => true,
+            'deleted' => count($uuids),
+            'uuids' => $uuids,
+            'message' => count($uuids)
+                ? 'تم حذف ' . count($uuids) . ' مسودة نهائيًا من قاعدة البيانات.'
+                : 'لا توجد مسودات لحذفها.',
+        ]);
+    }
+
     public function discard(Request $request, string $draft): JsonResponse
     {
         $model = $this->findOwned($draft);
@@ -279,6 +334,26 @@ class DraftController extends Controller
         });
 
         return response()->json(['ok' => true, 'deleted' => $deleted, 'message' => 'تم تنظيف المسودات القديمة.']);
+    }
+
+    private function scopeFromRequest(Request $request): string
+    {
+        return $request->input('scope') === 'others' ? 'others' : 'mine';
+    }
+
+    private function scopedPending(string $scope): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = Draft::query()->pending();
+
+        if ($scope === 'others') {
+            if (! auth()->user()->isSystemAdmin()) {
+                abort(403, 'غير مصرح لك بهذا الإجراء.');
+            }
+
+            return $query->where('user_id', '!=', auth()->id());
+        }
+
+        return $query->forUser((int) auth()->id());
     }
 
     private function findOwned(string $uuid): ?Draft

@@ -101,6 +101,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/drafts/mine', [DraftController::class, 'mine'])->name('drafts.mine');
     Route::post('/drafts/sync', [DraftController::class, 'sync'])->name('drafts.sync');
     Route::post('/drafts/finalize-active', [DraftController::class, 'finalizeActive'])->name('drafts.finalize-active');
+    Route::post('/drafts/finalize-all', [DraftController::class, 'finalizeAll'])->name('drafts.finalize-all');
+    Route::post('/drafts/discard-all', [DraftController::class, 'discardAll'])->name('drafts.discard-all');
     Route::get('/drafts/{draft}/payload', [DraftController::class, 'payload'])->name('drafts.payload');
     Route::post('/drafts/{draft}/finalize', [DraftController::class, 'finalize'])->name('drafts.finalize');
     Route::post('/drafts/{draft}/discard', [DraftController::class, 'discard'])->name('drafts.discard');

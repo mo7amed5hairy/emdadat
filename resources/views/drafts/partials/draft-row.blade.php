@@ -1,15 +1,4 @@
 @php
-    $targets = [
-        'supply_request' => route('supply-requests.index'),
-        'delivery_permit' => route('priced-delivery-permits.index'),
-        'company' => route('companies.index'),
-        'hospital' => route('hospitals.index'),
-        'department' => route('hospitals.index'),
-        'financial_link' => route('financial-links.index'),
-        'financial_link_type' => route('financial-link-types.index'),
-        'user' => route('users.index'),
-    ];
-    $target = $targets[$draft->type] ?? route('drafts.index');
     $fields = $draft->payload['fields'] ?? [];
 @endphp
 <div class="px-5 py-4" data-draft-row="{{ $draft->uuid }}">
@@ -26,13 +15,9 @@
             <p class="mt-1 text-[11px] text-muted-foreground">آخر تعديل: {{ $draft->updated_at?->format('Y-m-d H:i') ?? '—' }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-draft-action="restore" data-uuid="{{ $draft->uuid }}" data-target="{{ $target }}"
-                class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground transition-opacity hover:opacity-90">
-                <i data-lucide="rotate-ccw" class="h-4 w-4"></i> استعادة
-            </button>
             <button type="button" data-draft-action="finalize" data-uuid="{{ $draft->uuid }}" data-url="{{ route('drafts.finalize', $draft->uuid) }}"
-                class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[12px] font-bold text-foreground transition-colors hover:bg-accent">
-                <i data-lucide="database" class="h-4 w-4"></i> تحويل لسجل
+                class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-bold text-primary-foreground transition-opacity hover:opacity-90">
+                <i data-lucide="database" class="h-4 w-4"></i> استعادة
             </button>
             <button type="button" data-draft-action="discard" data-uuid="{{ $draft->uuid }}" data-url="{{ route('drafts.discard', $draft->uuid) }}"
                 class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-[12px] font-bold text-destructive transition-colors hover:bg-destructive/10">
