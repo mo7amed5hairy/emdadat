@@ -21,9 +21,7 @@
 
         <div class="relative w-full max-w-md">
             <div class="mb-7 flex flex-col items-center gap-3 text-center bg-white p-2 rounded-2xl">
-                <span class="grid h-14 w-14 place-items-center rounded-2xl bg-brand text-primary-foreground shadow-glow">
-                    <i data-lucide="shield-check" class="h-7 w-7"></i>
-                </span>
+                <img src="{{ asset('images/EMDADAT.jpg') }}" alt="شعار نظام طلبات الإمداد" class="h-14 w-14 shrink-0 rounded-full object-cover shadow-glow" />
                 <div>
                     <h1 class="text-xl font-extrabold" style="color: #000 !important">نظام طلبات الإمداد</h1>
                     <p class="mt-0.5 text-[12px]" style="color: #000 !important">إدارة التوريدات - مستشفيات جامعة عين شمس</p>
