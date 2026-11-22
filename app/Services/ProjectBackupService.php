@@ -152,29 +152,30 @@ class ProjectBackupService
     }
 
     /**
-     * نسخ آخر أرشيف إلى E: إن كان محرك الأقراص متاحًا فعليًا كمسار/windows share.
+     * نسخ آخر أرشيف إلى مجلد محلي إضافي داخل C:\Backups.
      */
-    public function copyExternal(): array
+    public function copyToSecondary(): array
     {
         $status = $this->status();
         if (! $status['latest']) {
             return ['ok' => false, 'message' => 'لا توجد نسخة احتياطية لنسخها.'];
         }
 
-        $project = basename($this->backupPath());
-        $target = 'E:' . DIRECTORY_SEPARATOR . $project . '_backups';
-
-        if (! is_dir('E:' . DIRECTORY_SEPARATOR)) {
-            return ['ok' => false, 'message' => 'محرك E: غير متاح للخدمة على السيرفر (غالبًا مُعاد توجيهه عبر RDP). استخدم ملف copy_latest_to_my_pc.bat من جهازك.'];
-        }
+        $source = $status['path'] . DIRECTORY_SEPARATOR . $status['latest']['file'];
+        $target = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, (string) config('project_backup.copy_path'));
+        $target = rtrim($target, DIRECTORY_SEPARATOR);
 
         try {
             File::ensureDirectoryExists($target, 0775, true);
-            File::copy($status['latest']['path'], $target . DIRECTORY_SEPARATOR . $status['latest']['file'], true);
+            if (! File::isWritable($target)) {
+                throw new \RuntimeException('مجلد النسخ الإضافي غير قابل للكتابة.');
+            }
+
+            File::copy($source, $target . DIRECTORY_SEPARATOR . $status['latest']['file'], true);
 
             return ['ok' => true, 'message' => 'تم نسخ آخر أرشيف إلى ' . $target . '.'];
         } catch (Throwable $e) {
-            return ['ok' => false, 'message' => 'تعذر النسخ إلى E:: ' . $e->getMessage()];
+            return ['ok' => false, 'message' => 'تعذر نسخ الأرشيف: ' . $e->getMessage()];
         }
     }
 

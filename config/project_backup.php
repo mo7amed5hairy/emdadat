@@ -5,6 +5,8 @@ return [
 
     'path' => env('PROJECT_BACKUP_PATH', 'C:/Backups/emdadat'),
 
+    'copy_path' => env('PROJECT_BACKUP_COPY_PATH', 'C:/Backups/طلبات الإمداد'),
+
     'retention_days' => (int) env('PROJECT_BACKUP_RETENTION_DAYS', 14),
 
     'daily_at' => env('PROJECT_BACKUP_DAILY_AT', '02:30'),

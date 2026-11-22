@@ -112,6 +112,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/drafts/cleanup', [DraftController::class, 'cleanup'])->name('drafts.cleanup');
         Route::get('/backup/status', [BackupController::class, 'status'])->name('backup.status');
         Route::post('/backup/now', [BackupController::class, 'now'])->name('backup.now');
-        Route::post('/backup/external', [BackupController::class, 'external'])->name('backup.external');
+        Route::post('/backup/copy', [BackupController::class, 'copySecondary'])->name('backup.copy');
     });
 });
