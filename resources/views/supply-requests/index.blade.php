@@ -799,7 +799,7 @@
                                 window.lucide.createIcons();
                             } else {
                                 hideBox();
-                                Swal.fire({ icon: "error", title: "غير موجود", text: payload.message || "طلب الإمداد الذي بالرقم ده غير موجود.", confirmButtonText: "حسنًا", confirmButtonColor: "#b45309" });
+                                Swal.fire({ icon: "error", title: "غير موجود", text: payload.message || "طلب الإمداد بهذا الرقم غير موجود أو غير صحيح.", confirmButtonText: "حسنًا", confirmButtonColor: "#b45309" });
                             }
                         } catch (err) { /* تجاهل */ }
                     }

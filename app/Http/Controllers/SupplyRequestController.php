@@ -91,7 +91,7 @@ class SupplyRequestController extends Controller
         if (! $item) {
             return response()->json([
                 'found' => false,
-                'message' => 'طلب الإمداد الذي بالرقم ده غير موجود.',
+                'message' => 'طلب الإمداد بهذا الرقم غير موجود أو غير صحيح.',
             ]);
         }
 
