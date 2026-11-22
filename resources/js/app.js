@@ -26,6 +26,73 @@ function csrfToken() {
     return meta ? meta.getAttribute('content') : '';
 }
 
+/* ---------- ترجمة أخطاء التحقق إلى رسائل عربية مفهومة ---------- */
+const VALIDATION_FALLBACKS = {
+    required: 'هذا الحقل مطلوب.',
+    required_with: 'هذا الحقل مطلوب.',
+    required_without: 'هذا الحقل مطلوب.',
+    string: 'القيمة المدخلة غير صحيحة.',
+    numeric: 'أدخل قيمة رقمية صحيحة.',
+    integer: 'أدخل رقماً صحيحاً.',
+    date: 'أدخل تاريخاً صحيحاً.',
+    in: 'القيمة المختارة غير صحيحة.',
+    exists: 'القيمة المختارة غير موجودة.',
+    unique: 'هذه القيمة مستخدمة من قبل.',
+    max: 'القيمة كبيرة جداً.',
+    min: 'القيمة صغيرة جداً.',
+    regex: 'صيغة القيمة غير صحيحة.',
+    boolean: 'اختر قيمة صحيحة.',
+    array: 'البيانات غير صحيحة.',
+    confirmed: 'التأكيد غير مطابق.',
+    accepted: 'يجب الموافقة على هذا الشرط.',
+    after_or_equal: 'التاريخ يجب أن يكون بعد أو يساوي التاريخ المحدد.',
+    between: 'القيمة خارج النطاق المسموح.',
+};
+
+function humanizeValidationMessage(message) {
+    const text = String(message == null ? '' : message).trim();
+    if (!text) return '';
+
+    const cleaned = text.replace(/\s*\(and\s+\d+\s+more errors\)\s*$/i, '').trim();
+    const key = cleaned.match(/^validation\.([a-z_]+)/i)?.[1]?.toLowerCase();
+
+    if (key && VALIDATION_FALLBACKS[key]) return VALIDATION_FALLBACKS[key];
+    if (key) return 'البيانات المدخلة غير صحيحة.';
+
+    if (!/[\u0600-\u06FF]/.test(cleaned)) {
+        if (/is required|required field/i.test(cleaned)) return VALIDATION_FALLBACKS.required;
+        if (/must be (a )?number|must be numeric/i.test(cleaned)) return VALIDATION_FALLBACKS.numeric;
+        if (/must be an integer/i.test(cleaned)) return VALIDATION_FALLBACKS.integer;
+        if (/must be a valid date|invalid date/i.test(cleaned)) return VALIDATION_FALLBACKS.date;
+        if (/has already been taken/i.test(cleaned)) return VALIDATION_FALLBACKS.unique;
+        return 'البيانات المدخلة غير صحيحة.';
+    }
+
+    return cleaned;
+}
+
+function normalizeValidationErrors(errors) {
+    const out = {};
+    Object.keys(errors || {}).forEach((field) => {
+        const value = errors[field];
+        const list = Array.isArray(value)
+            ? value
+            : (value && typeof value === 'object' ? Object.values(value).flat() : [value]);
+        out[field] = list.map(humanizeValidationMessage);
+    });
+    return out;
+}
+
+function validationSummary(errors, fallback) {
+    const seen = [];
+    Object.values(normalizeValidationErrors(errors)).forEach((list) => {
+        list.forEach((message) => {
+            if (message && !seen.includes(message)) seen.push(message);
+        });
+    });
+    return seen.length ? seen.slice(0, 3).join(' ') : (fallback || 'من فضلك أكمل الحقول المطلوبة بشكل صحيح.');
+}
+
 let csrfRefreshing = null;
 
 async function refreshCsrfToken() {
@@ -72,20 +139,25 @@ async function request(url, options) {
     }
     if (res.status === 422) {
         const data = await res.json();
-        return { ok: false, errors: data.errors || {}, message: data.message || '' };
+        const errors = normalizeValidationErrors(data.errors);
+        const rawMessage = String(data.message || '');
+        const fallback = /validation\.|\(and\s+\d+\s+more errors\)/i.test(rawMessage)
+            ? 'من فضلك أكمل الحقول المطلوبة بشكل صحيح.'
+            : humanizeValidationMessage(rawMessage);
+        return { ok: false, errors, message: validationSummary(errors, fallback) };
     }
     if (res.status === 401) {
         window.location.href = '/login';
-        throw new Error('Unauthorized');
+        throw new Error('Session expired');
     }
     if (!res.ok) {
         const text = await res.text();
         let msg = 'تعذر تنفيذ الطلب، حاول مرة أخرى.';
         try {
             const parsed = JSON.parse(text);
-            msg = parsed.message || msg;
+            if (parsed.message && /[\u0600-\u06FF]/.test(parsed.message)) msg = parsed.message;
         } catch (e) {
-            if (text && text.length < 200 && !/^\s*</.test(text)) msg = text;
+            if (text && text.length < 200 && !/^\s*</.test(text) && /[\u0600-\u06FF]/.test(text)) msg = text;
         }
         throw new Error(msg);
     }
@@ -513,7 +585,7 @@ function showFieldError(idOrElement, message) {
         const wrap = input.closest('.field-wrap') || input.parentElement;
         wrap.appendChild(err);
     }
-    err.textContent = message;
+    err.textContent = humanizeValidationMessage(message);
 }
 
 function clearFieldErrors(form) {
@@ -797,4 +869,6 @@ window.emdadat = {
     whenReady,
     setButtonLoading,
     clearButtonLoading,
+    humanizeValidationMessage,
+    validationSummary,
 };
