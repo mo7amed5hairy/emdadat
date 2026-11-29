@@ -8,7 +8,7 @@ use Illuminate\View\View;
 
 class AnnualReportController extends Controller
 {
-    public function index(Request $request): View|\Illuminate\Http\JsonResponse
+    public function index(Request $request): View|\Illuminate\Http\Response
     {
         $status = (string) $request->get('status', 'لم يتم الصرف');
         $year = (string) $request->get('year', '');
@@ -19,7 +19,7 @@ class AnnualReportController extends Controller
         $data = $this->buildReport($status, $year, $month, $financialLink, $financialCategory);
 
         if ($request->boolean('export')) {
-            return response()->json($this->exportRows($data));
+            return $this->export($data);
         }
 
         return view('reports.annual-un-disbursed', array_merge($data, [
@@ -33,6 +33,20 @@ class AnnualReportController extends Controller
             'financialCategory' => $financialCategory,
             'now' => now(),
         ]));
+    }
+
+    /**
+     * تصدير التقرير كملف xlsx حقيقي حتى تُعرض العناوين العربية سليمة في Excel.
+     */
+    public function export(array $data): \Illuminate\Http\Response
+    {
+        $export = $this->exportRows($data);
+        $xlsx = \App\Support\Excel::makeXlsx($export['headers'], $export['rows']);
+
+        return response($xlsx, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="annual-un-disbursed-report-' . date('Ymd-His') . '.xlsx"',
+        ]);
     }
 
     protected function buildReport(string $status, string $year, string $month, string $financialLink = '', string $financialCategory = ''): array
@@ -106,7 +120,7 @@ class AnnualReportController extends Controller
     }
 
     /**
-     * بُنيت الصفوف بنفس شكل الجدول المعروض (الشهر + أعمدة المستخدمين + إجمالي الشهر) لتُصدَّر عبر الجافاسكربت.
+     * بُنيت الصفوف بنفس شكل الجدول المعروض (الشهر + أعمدة المستخدمين + إجمالي الشهر) لتُصدَّر كملف Excel.
      */
     protected function exportRows(array $data): array
     {

@@ -288,9 +288,8 @@
                 if (!btn) return;
 
                 btn.addEventListener('click', async function () {
-                    btn.disabled = true;
-                    const prev = btn.innerHTML;
-                    btn.innerHTML = '<span class="spinner"></span>';
+                    if (btn.disabled === true || btn.dataset.loading === '1') return;
+                    window.emdadat.setButtonLoading(btn, 'جارٍ تجهيز Excel...');
                     try {
                         const form = document.getElementById('report-form');
                         const params = new URLSearchParams({
@@ -302,25 +301,43 @@
                             financial_category: form.querySelector('[name=financial_category]').value,
                         });
                         const res = await fetch(window.location.pathname + '?' + params.toString(), {
-                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            headers: {
+                                'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
                         });
-                        if (res.status === 401) { window.location.href = '/login'; return; }
-                        if (!res.ok) throw new Error('export failed');
-                        const payload = await res.json();
-                        const headers = payload.headers || [];
-                        const rows = payload.rows || [];
-                        window.emdadat.downloadCsv(
-                            'annual-un-disbursed-' + new Date().toISOString().slice(0, 10) + '.csv',
-                            headers,
-                            rows,
-                        );
-                        window.emdadat.toast('تم تصدير ' + rows.length + ' صف بنجاح.', 'success');
+                        if (res.status === 401 || (res.redirected && res.url.includes('/login'))) {
+                            window.location.href = '/login';
+                            return;
+                        }
+                        if (!res.ok) {
+                            let message = 'تعذر تجهيز ملف Excel. حاول مرة أخرى أو غيّر معايير البحث.';
+                            if ((res.headers.get('Content-Type') || '').includes('application/json')) {
+                                const err = await res.json().catch(() => null);
+                                if (err && err.message) message = err.message;
+                            }
+                            throw new Error(message);
+                        }
+                        if (!(res.headers.get('Content-Type') || '').includes('spreadsheetml.sheet')) {
+                            throw new Error('استجابة غير متوقعة من الخادم أثناء تجهيز Excel. حاول مرة أخرى.');
+                        }
+                        const blob = await res.blob();
+                        if (!blob.size) {
+                            throw new Error('ملف Excel الناتج فارغ. راجع معايير البحث وحاول مرة أخرى.');
+                        }
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'annual-un-disbursed-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 500);
+                        window.emdadat.toast('تم تصدير تقرير Excel بنجاح.', 'success');
                     } catch (err) {
-                        window.emdadat.toast('تعذر التصدير، حاول مرة أخرى.', 'error');
+                        window.emdadat.toast(err.message || 'تعذر التصدير، حاول مرة أخرى.', 'error');
                     } finally {
-                        btn.innerHTML = prev;
-                        btn.disabled = false;
-                        window.lucide.createIcons();
+                        window.emdadat.clearButtonLoading(btn);
                     }
                 });
             };
