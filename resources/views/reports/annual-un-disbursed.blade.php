@@ -100,15 +100,22 @@
 
     <div class="report-container mb-8">
         <div class="mb-4 flex items-center justify-between gap-3">
-            <div></div>
-            <div class="text-center text-[22px] font-bold text-foreground">
+            <div class="flex-1"></div>
+            <div class="flex-1 text-center text-[22px] font-bold text-foreground">
                 استمارات لدى إدارة التوريدات حتى {{ $now->format('d/m/Y') }}
             </div>
-            <button type="button" data-export-excel title="تصدير Excel"
-                class="data-export-excel inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-5 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-accent">
-                <i data-lucide="file-down" class="h-4 w-4"></i>
-                تصدير Excel
-            </button>
+            <div class="flex flex-1 items-center justify-end gap-2">
+                <button type="button" data-export-excel title="تصدير Excel"
+                    class="data-export-excel inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-5 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-accent">
+                    <i data-lucide="file-down" class="h-4 w-4"></i>
+                    تصدير Excel
+                </button>
+                <button type="button" data-export-styled title="تصدير Excel بالشكل المنسّق"
+                    class="data-export-styled inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-5 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-accent">
+                    <i data-lucide="file-spreadsheet" class="h-4 w-4"></i>
+                    تصدير Excel منسّق
+                </button>
+            </div>
         </div>
 
         @if (empty($monthOrder))
@@ -284,16 +291,13 @@
                     linkSelect.addEventListener('change', () => buildCategoryOptions());
                 }
 
-                const btn = document.querySelector('[data-export-excel]');
-                if (!btn) return;
-
-                btn.addEventListener('click', async function () {
-                    if (btn.disabled === true || btn.dataset.loading === '1') return;
-                    window.emdadat.setButtonLoading(btn, 'جارٍ تجهيز Excel...');
+                const downloadExcel = async function (btn, config) {
+                    if (!btn || btn.disabled === true || btn.dataset.loading === '1') return;
+                    window.emdadat.setButtonLoading(btn, config.loadingText);
                     try {
                         const form = document.getElementById('report-form');
                         const params = new URLSearchParams({
-                            export: 1,
+                            export: config.export,
                             status: form.querySelector('[name=status]').value,
                             year: form.querySelector('[name=year]').value,
                             month: form.querySelector('[name=month]').value,
@@ -302,7 +306,7 @@
                         });
                         const res = await fetch(window.location.pathname + '?' + params.toString(), {
                             headers: {
-                                'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'Accept': config.accept,
                                 'X-Requested-With': 'XMLHttpRequest',
                             },
                         });
@@ -311,15 +315,15 @@
                             return;
                         }
                         if (!res.ok) {
-                            let message = 'تعذر تجهيز ملف Excel. حاول مرة أخرى أو غيّر معايير البحث.';
+                            let message = config.errorMessage;
                             if ((res.headers.get('Content-Type') || '').includes('application/json')) {
                                 const err = await res.json().catch(() => null);
                                 if (err && err.message) message = err.message;
                             }
                             throw new Error(message);
                         }
-                        if (!(res.headers.get('Content-Type') || '').includes('spreadsheetml.sheet')) {
-                            throw new Error('استجابة غير متوقعة من الخادم أثناء تجهيز Excel. حاول مرة أخرى.');
+                        if (!config.contentTypeTest(res.headers.get('Content-Type') || '')) {
+                            throw new Error(config.unexpectedMessage);
                         }
                         const blob = await res.blob();
                         if (!blob.size) {
@@ -328,18 +332,46 @@
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = 'annual-un-disbursed-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+                        a.download = 'annual-un-disbursed-' + new Date().toISOString().slice(0, 10) + config.extension;
                         document.body.appendChild(a);
                         a.click();
                         a.remove();
                         setTimeout(() => URL.revokeObjectURL(url), 500);
-                        window.emdadat.toast('تم تصدير تقرير Excel بنجاح.', 'success');
+                        window.emdadat.toast(config.successMessage, 'success');
                     } catch (err) {
                         window.emdadat.toast(err.message || 'تعذر التصدير، حاول مرة أخرى.', 'error');
                     } finally {
                         window.emdadat.clearButtonLoading(btn);
                     }
-                });
+                };
+
+                const plainBtn = document.querySelector('[data-export-excel]');
+                if (plainBtn) {
+                    plainBtn.addEventListener('click', () => downloadExcel(plainBtn, {
+                        export: '1',
+                        accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        extension: '.xlsx',
+                        loadingText: 'جارٍ تجهيز Excel...',
+                        errorMessage: 'تعذر تجهيز ملف Excel. حاول مرة أخرى أو غيّر معايير البحث.',
+                        unexpectedMessage: 'استجابة غير متوقعة من الخادم أثناء تجهيز Excel. حاول مرة أخرى.',
+                        successMessage: 'تم تصدير تقرير Excel بنجاح.',
+                        contentTypeTest: (type) => type.includes('spreadsheetml.sheet'),
+                    }));
+                }
+
+                const styledBtn = document.querySelector('[data-export-styled]');
+                if (styledBtn) {
+                    styledBtn.addEventListener('click', () => downloadExcel(styledBtn, {
+                        export: 'styled',
+                        accept: 'application/vnd.ms-excel',
+                        extension: '.xls',
+                        loadingText: 'جارٍ تجهيز Excel المنسّق...',
+                        errorMessage: 'تعذر تجهيز ملف Excel المنسّق. حاول مرة أخرى أو غيّر معايير البحث.',
+                        unexpectedMessage: 'استجابة غير متوقعة من الخادم أثناء تجهيز Excel المنسّق. حاول مرة أخرى.',
+                        successMessage: 'تم تصدير التقرير المنسّق بنجاح.',
+                        contentTypeTest: (type) => type.includes('ms-excel') || type.includes('text/html'),
+                    }));
+                }
             };
             document.addEventListener('DOMContentLoaded', boot);
         })();

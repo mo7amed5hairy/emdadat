@@ -18,6 +18,10 @@ class AnnualReportController extends Controller
 
         $data = $this->buildReport($status, $year, $month, $financialLink, $financialCategory);
 
+        if ($request->get('export') === 'styled') {
+            return $this->exportStyled($data);
+        }
+
         if ($request->boolean('export')) {
             return $this->export($data);
         }
@@ -46,6 +50,22 @@ class AnnualReportController extends Controller
         return response($xlsx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="annual-un-disbursed-report-' . date('Ymd-His') . '.xlsx"',
+        ]);
+    }
+
+    /**
+     * تصدير منسّق بنفس شكل التقرير المعروض (جدول + ملخص) كملف Excel مقروء من HTML.
+     */
+    public function exportStyled(array $data): \Illuminate\Http\Response
+    {
+        $html = view('reports.annual-un-disbursed-excel', array_merge($data, [
+            'now' => now(),
+        ]))->render();
+
+        return response("\xEF\xBB\xBF" . $html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="annual-un-disbursed-styled-' . date('Ymd-His') . '.xls"',
+            'Cache-Control' => 'no-cache, no-store',
         ]);
     }
 
