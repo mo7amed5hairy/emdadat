@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ReportFilterRequest;
 use App\Models\Company;
 use App\Models\Department;
+use App\Models\FinancialLink;
 use App\Models\Hospital;
 use App\Models\PricedDeliveryPermit;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class DeliveryPermitReportController extends Controller
 {
@@ -34,7 +36,12 @@ class DeliveryPermitReportController extends Controller
         $hospitals = Hospital::with('departments')->orderBy('name')->get();
         $departments = Department::orderBy('name')->get();
         $companies = Company::visibleTo(auth()->user())->orderBy('name')->get();
+        $financialLinks = FinancialLink::with('types')->orderBy('name')->get();
         $years = range(2020, 2050);
+
+        $status = (string) ($validated['status'] ?? '');
+        $financialLink = (string) ($validated['financial_link'] ?? '');
+        $financialCategory = (string) ($validated['financial_category'] ?? '');
 
         $departmentsSource = $hospitals->mapWithKeys(fn ($h) => [
             $h->id => $h->departments->sortBy('name')->values()->map(fn ($d) => ['value' => $d->id, 'label' => $d->name]),
@@ -49,6 +56,10 @@ class DeliveryPermitReportController extends Controller
             'hospitals',
             'departments',
             'companies',
+            'financialLinks',
+            'status',
+            'financialLink',
+            'financialCategory',
             'years',
             'departmentsSource',
         ));
@@ -65,6 +76,9 @@ class DeliveryPermitReportController extends Controller
             ->when(! empty($v['date_to']), fn ($q) => $q->whereDate('issue_date', '<=', $v['date_to']))
             ->when(! empty($v['hospital_id']), fn ($q) => $q->whereHas('supplyRequest', fn ($sq) => $sq->where('hospital_id', $v['hospital_id'])))
             ->when(! empty($v['department_id']), fn ($q) => $q->whereHas('supplyRequest', fn ($sq) => $sq->where('department_id', $v['department_id'])))
+            ->when(! empty($v['status']), fn ($q) => $q->where('priced_delivery_permits.status', $v['status']))
+            ->when(! empty($v['financial_link']), fn ($q) => $q->whereHas('supplyRequest', fn ($sq) => $sq->where('financial_link', $v['financial_link'])))
+            ->when(! empty($v['financial_category']), fn ($q) => $q->whereHas('supplyRequest', fn ($sq) => $sq->where('financial_category', $v['financial_category'])))
             ->latest('id');
     }
 
@@ -90,7 +104,11 @@ class DeliveryPermitReportController extends Controller
 
         return response($excel, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="delivery-permits-report-' . date('Ymd-His') . '.xlsx"',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                'تقرير_أذونات_التسليم.xlsx',
+                'delivery-permits-report.xlsx'
+            ),
         ]);
     }
 

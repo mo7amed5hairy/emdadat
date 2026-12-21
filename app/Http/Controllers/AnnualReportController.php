@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class AnnualReportController extends Controller
 {
@@ -19,11 +20,11 @@ class AnnualReportController extends Controller
         $data = $this->buildReport($status, $year, $month, $financialLink, $financialCategory);
 
         if ($request->get('export') === 'styled') {
-            return $this->exportStyled($data);
+            return $this->exportStyled($data, $status);
         }
 
         if ($request->boolean('export')) {
-            return $this->export($data);
+            return $this->export($data, $status);
         }
 
         return view('reports.annual-un-disbursed', array_merge($data, [
@@ -42,21 +43,35 @@ class AnnualReportController extends Controller
     /**
      * تصدير التقرير كملف xlsx حقيقي حتى تُعرض العناوين العربية سليمة في Excel.
      */
-    public function export(array $data): \Illuminate\Http\Response
+    public function export(array $data, string $status = 'لم يتم الصرف'): \Illuminate\Http\Response
     {
         $export = $this->exportRows($data);
         $xlsx = \App\Support\Excel::makeXlsx($export['headers'], $export['rows']);
 
         return response($xlsx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="annual-un-disbursed-report-' . date('Ymd-His') . '.xlsx"',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                $this->exportFileName($status, 'xlsx'),
+                'annual-report.xlsx'
+            ),
         ]);
+    }
+
+    /**
+     * اسم الملف بالعربية حسب حالة الصرف المختارة في معايير البحث.
+     */
+    protected function exportFileName(string $status, string $extension): string
+    {
+        $suffix = $status === 'تم الصرف' ? 'تم_صرفه' : 'لم_يتم_صرفه';
+
+        return 'تقرير_سنوي_لما_' . $suffix . '.' . $extension;
     }
 
     /**
      * تصدير منسّق بنفس شكل التقرير المعروض (جدول + ملخص) كملف Excel مقروء من HTML.
      */
-    public function exportStyled(array $data): \Illuminate\Http\Response
+    public function exportStyled(array $data, string $status = 'لم يتم الصرف'): \Illuminate\Http\Response
     {
         $html = view('reports.annual-un-disbursed-excel', array_merge($data, [
             'now' => now(),
@@ -64,7 +79,11 @@ class AnnualReportController extends Controller
 
         return response("\xEF\xBB\xBF" . $html, 200, [
             'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="annual-un-disbursed-styled-' . date('Ymd-His') . '.xls"',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                $this->exportFileName($status, 'xls'),
+                'annual-report-styled.xls'
+            ),
             'Cache-Control' => 'no-cache, no-store',
         ]);
     }

@@ -332,7 +332,9 @@
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = 'annual-un-disbursed-' + new Date().toISOString().slice(0, 10) + config.extension;
+                        const statusSelect = form.querySelector('[name=status]');
+                        const isPaid = statusSelect && statusSelect.value === 'تم الصرف';
+                        a.download = 'تقرير_سنوي_لما_' + (isPaid ? 'تم_صرفه' : 'لم_يتم_صرفه') + config.extension;
                         document.body.appendChild(a);
                         a.click();
                         a.remove();

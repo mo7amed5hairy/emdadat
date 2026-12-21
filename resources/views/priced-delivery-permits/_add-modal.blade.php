@@ -3,7 +3,7 @@
 <div id="{{ $p }}add-modal"
     class="fixed inset-0 z-50 items-start justify-center overflow-y-auto bg-foreground/45 p-4 backdrop-blur-sm"
     style="display:none" onclick="window.emdadat.closeOnBackdrop('{{ $p }}add-modal', event)">
-    <div class="animate-zoom-in my-8 w-full max-w-3xl rounded-2xl border border-border bg-card shadow-card">
+    <div class="animate-zoom-in my-4 w-full max-w-6xl rounded-2xl border border-border bg-card shadow-card">
         <!-- Header -->
         <div class="flex items-center justify-between gap-4 rounded-t-2xl bg-brand px-5 py-4 text-primary-foreground">
             <div class="flex items-center gap-3">
@@ -36,12 +36,18 @@
                 <i data-lucide="plus-circle" class="h-4 w-4"></i>
                 إضافة إذن آخر
             </button>
-            <!-- زر حفظ الكل — يظهر فقط عندما كل الفورمات بنفس رقم الإمداد -->
-            <button type="button" id="{{ $p }}save-all-btn"
-                class="hidden inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-5 text-[13px] font-bold text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5">
-                <i data-lucide="save" class="h-4 w-4"></i>
-                حفظ الكل
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="window.emdadat.closeModal('{{ $p }}add-modal')"
+                    class="h-10 rounded-lg border border-border bg-card px-5 text-[13px] font-bold text-muted-foreground transition-colors hover:bg-accent">
+                    إلغاء
+                </button>
+                <!-- زر حفظ الكل — يظهر فقط عندما كل الفورمات بنفس رقم الإمداد -->
+                <button type="button" id="{{ $p }}save-all-btn"
+                    class="hidden inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-5 text-[13px] font-bold text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5">
+                    <i data-lucide="save" class="h-4 w-4"></i>
+                    حفظ الكل
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -61,41 +67,107 @@
 
         <form class="add-form-inner" novalidate>
             @csrf
-            <div class="grid gap-4 md:grid-cols-2">
-                <!-- المستخدم المالك -->
-                <div class="field-wrap-user space-y-1.5 md:col-span-2">
-                    <label class="block text-[13px] font-semibold text-foreground/85">المستخدم المالك للإذن <span
-                            class="text-destructive">*</span></label>
-                    <div class="ss-user-slot"></div>
-                    <p class="text-[11px] text-muted-foreground">اختر المستخدم الذي سيتبع له هذا الإذن ويُكمِل باقي
-                        البيانات.</p>
-                </div>
-
-                <!-- رقم الإمداد -->
-                <div class="field-wrap space-y-1.5 md:col-span-2">
-                    <label class="block text-[13px] font-semibold text-foreground/85">رقم الإمداد <span
-                            class="text-destructive">*</span></label>
-                    <div class="relative">
-                        <i data-lucide="search"
-                            class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
-                        <input
-                            class="supply-no-input h-10 w-full rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35"
-                            name="supply_request_number" type="text" placeholder="اكتب رقم الإمداد للبحث..."
-                            autocomplete="off" />
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+                <!-- الجانب الأيمن: خانات الإدخال -->
+                <div class="min-w-0 flex-1 space-y-4">
+                    <!-- المستخدم المالك -->
+                    <div class="field-wrap-user space-y-1.5">
+                        <label class="block text-[13px] font-semibold text-foreground/85">المستخدم المالك للإذن <span
+                                class="text-destructive">*</span></label>
+                        <div class="ss-user-slot"></div>
+                        <p class="text-[11px] text-muted-foreground">اختر المستخدم الذي سيتبع له هذا الإذن ويُكمِل باقي
+                            البيانات.</p>
                     </div>
-                    <p class="text-[11px] text-muted-foreground">اكتب رقم طلب الإمداد ثم اضغط Enter أو انقر خارج الحقل
-                        لكي يُبحث عنه تلقائيًا.</p>
+
+                    <!-- رقم الإمداد -->
+                    <div class="field-wrap space-y-1.5">
+                        <label class="block text-[13px] font-semibold text-foreground/85">رقم الإمداد <span
+                                class="text-destructive">*</span></label>
+                        <div class="relative">
+                            <i data-lucide="search"
+                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
+                            <input
+                                class="supply-no-input h-10 w-full rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35"
+                                name="supply_request_number" type="text" placeholder="اكتب رقم الإمداد للبحث..."
+                                autocomplete="off" />
+                        </div>
+                        <p class="text-[11px] text-muted-foreground">اكتب رقم طلب الإمداد ثم اضغط Enter أو انقر خارج الحقل
+                            لكي يُبحث عنه تلقائيًا.</p>
+                    </div>
+
+                    <!-- الصف الأول: قيمة الإذن / رقم الإذن / تاريخ الإصدار -->
+                    <div class="grid gap-4 md:grid-cols-3">
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">قيمة إذن التسليم <span
+                                    class="text-destructive">*</span></label>
+                            <input name="delivery_amount" type="number" min="0" step="0.01" placeholder="مثال: 32000"
+                                class="amount-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                        </div>
+
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">رقم إذن التسليم <span
+                                    class="text-destructive">*</span></label>
+                            <input name="delivery_permit_number" type="text" placeholder="مثال: DN-2026-520"
+                                class="note-no-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                        </div>
+
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">تاريخ إصدار الإذن <span
+                                    class="text-destructive">*</span></label>
+                            <input name="issue_date" type="date"
+                                class="issue-date-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                        </div>
+                    </div>
+
+                    <!-- الصف الثاني: الشركة / تاريخ التحرير / حالة الإذن -->
+                    <div class="grid gap-4 md:grid-cols-3">
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">اسم الشركة <span
+                                    class="text-destructive">*</span></label>
+                            <div class="ss-company-slot"></div>
+                        </div>
+
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">تاريخ تحرير
+                                الاستمارة/الصرف</label>
+                            <input name="form_date" type="date"
+                                class="form-date-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" />
+                        </div>
+
+                        <div class="field-wrap space-y-1.5">
+                            <label class="block text-[13px] font-semibold text-foreground/85">حالة إذن التسليم المسعّر <span
+                                    class="text-destructive">*</span></label>
+                            <div class="relative">
+                                <select name="status"
+                                    class="status-select h-10 w-full appearance-none rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
+                                    <option value="">اختر...</option>
+                                    <option value="تم الصرف">تم الصرف</option>
+                                    <option value="لم يتم الصرف">لم يتم الصرف</option>
+                                </select>
+                                <i data-lucide="chevron-down"
+                                    class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- تم التوريد بالكامل -->
+                    <div class="pt-1">
+                        <label class="inline-flex cursor-pointer items-center gap-2 select-none">
+                            <input name="fully_delivered" type="checkbox" class="fully-delivered-chk h-4 w-4 accent-primary" />
+                            <span class="text-[13px] font-semibold text-foreground/85">تم التوريد بالكامل</span>
+                        </label>
+                    </div>
                 </div>
 
-                <!-- بوكس بيانات طلب الإمداد -->
-                <div class="supply-info-box hidden rounded-xl border border-gold/40 bg-gold/10 p-4 md:col-span-2">
+                <!-- الجانب الأيسر: بوكس بيانات طلب الإمداد -->
+                <div class="supply-info-box hidden min-w-0 flex-1 self-stretch rounded-xl border border-gold/40 bg-gold/10 p-4">
                     <div class="mb-3 flex items-center gap-2">
                         <span class="grid h-7 w-7 place-items-center rounded-lg bg-gold/20 text-gold-foreground">
                             <i data-lucide="package-search" class="h-4 w-4"></i>
                         </span>
                         <p class="text-[13px] font-bold text-gold-foreground">بيانات طلب الإمداد</p>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="grid gap-3 sm:grid-cols-2">
                         <div class="space-y-1">
                             <label class="block text-[11px] font-semibold text-gold-foreground/80">نوع الطلب</label>
                             <input type="text" readonly
@@ -147,77 +219,17 @@
                             <input type="text" readonly
                                 class="sr-delivered h-9 w-full cursor-default rounded-lg border border-gold/30 bg-white/80 px-2.5 text-[12px] font-bold text-success focus:outline-none" />
                         </div>
-                        <div class="space-y-1">
+                        <div class="space-y-1 sm:col-span-2">
                             <label class="block text-[11px] font-semibold text-gold-foreground/80">المتبقى</label>
                             <input type="text" readonly
                                 class="sr-remaining h-9 w-full cursor-default rounded-lg border border-gold/30 bg-white/80 px-2.5 text-[12px] font-bold text-success focus:outline-none" />
                         </div>
                     </div>
                 </div>
-
-                <!-- قيمة إذن التسليم -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">قيمة إذن التسليم <span
-                            class="text-destructive">*</span></label>
-                    <input name="delivery_amount" type="number" min="0" step="0.01" placeholder="مثال: 32000"
-                        class="amount-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35" />
-                </div>
-
-                <!-- رقم إذن التسليم -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">رقم إذن التسليم <span
-                            class="text-destructive">*</span></label>
-                    <input name="delivery_permit_number" type="text" placeholder="مثال: DN-2026-520"
-                        class="note-no-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-ring/35" />
-                </div>
-
-                <!-- تاريخ إصدار الإذن -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">تاريخ إصدار الإذن <span
-                            class="text-destructive">*</span></label>
-                    <input name="issue_date" type="date"
-                        class="issue-date-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" />
-                </div>
-
-                <!-- اسم الشركة -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">اسم الشركة <span
-                            class="text-destructive">*</span></label>
-                    <div class="ss-company-slot"></div>
-                </div>
-
-                <!-- تاريخ تحرير الاستمارة/الصرف -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">تاريخ تحرير
-                        الاستمارة/الصرف</label>
-                    <input name="form_date" type="date"
-                        class="form-date-input h-10 w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" />
-                </div>
-
-                <!-- حالة إذن التسليم المسعّر -->
-                <div class="field-wrap space-y-1.5">
-                    <label class="block text-[13px] font-semibold text-foreground/85">حالة إذن التسليم المسعّر <span
-                            class="text-destructive">*</span></label>
-                    <div class="relative">
-                        <select name="status"
-                            class="status-select h-10 w-full appearance-none rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
-                            <option value="">اختر...</option>
-                            <option value="تم الصرف">تم الصرف</option>
-                            <option value="لم يتم الصرف">لم يتم الصرف</option>
-                        </select>
-                        <i data-lucide="chevron-down"
-                            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
-                    </div>
-                </div>
             </div>
 
-            <!-- Footer داخل كل فورمة: "تم التوريد بالكامل" + زر حفظ مستقل (مخفي دائماً) -->
-            <div class="form-footer mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <label class="inline-flex cursor-pointer items-center gap-2 select-none">
-                    <input name="fully_delivered" type="checkbox" class="fully-delivered-chk h-4 w-4 accent-primary" />
-                    <span class="text-[13px] font-semibold text-foreground/85">تم التوريد بالكامل</span>
-                </label>
-                <!-- زر الحفظ المستقل — مخفي دائماً -->
+            <!-- Footer داخل كل فورمة: زر حفظ مستقل (مخفي دائماً - يُستخدم برمجياً) -->
+            <div class="form-footer mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" style="display:none">
                 <button type="submit"
                     class="save-own-btn inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-5 text-[13px] font-bold text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5"
                     style="display: none !important;">

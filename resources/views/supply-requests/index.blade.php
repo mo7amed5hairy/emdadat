@@ -426,7 +426,7 @@
                         value: selectedValue ? String(selectedValue) : "",
                         onSelect: (val) => {
                             if (!val) {
-                                categorySelectRef = E.createSearchableSelect(document.getElementById("ss-financial-category"), [], { placeholder: "اختر الارتباط المالي أولاً..." });
+                                buildFinancialCategoryOptions("", "");
                                 return;
                             }
                             const link = D.financialLinks.find((l) => String(l.value) === String(val));
@@ -438,10 +438,20 @@
                 function buildFinancialCategoryOptions(link, selectedValue) {
                     const found = D.financialLinks.find((l) => l.label === link);
                     const list = found ? (found.types || []) : [];
+                    const hasLink = !!(link && String(link).trim());
+                    const enabled = hasLink && list.length > 0;
+                    let categoryPlaceholder = "اختر الارتباط المالي أولاً...";
+                    if (hasLink && list.length > 0) categoryPlaceholder = "اختر نوع الارتباط المالي...";
+                    if (hasLink && list.length === 0) categoryPlaceholder = "لا توجد أنواع لهذا الارتباط المالي";
                     categorySelectRef = E.createSearchableSelect(document.getElementById("ss-financial-category"), list, {
-                        placeholder: list.length ? "اختر نوع الارتباط المالي..." : "اختر الارتباط المالي أولاً...",
+                        placeholder: categoryPlaceholder,
                         value: selectedValue ? String(selectedValue) : "",
+                        disabled: !enabled,
                     });
+                    if (!enabled) {
+                        const el = document.getElementById("ss-financial-category");
+                        if (el) el.setAttribute("data-value", "");
+                    }
                 }
 
                 function handleHospitalSelect() {
@@ -462,6 +472,7 @@
                     initUserSelect(D.currentUserId || "");
                     initSelects();
                     buildFinancialLinkOptions("");
+                    buildFinancialCategoryOptions("", "");
                     applyPermissions();
                 }
 

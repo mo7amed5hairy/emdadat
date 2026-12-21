@@ -31,6 +31,9 @@ class ReportFilterRequest extends FormRequest
             'fiscal_year' => ['nullable', 'string', 'max:9', 'regex:/^\d{4}-\d{4}$/'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'status' => ['nullable', 'in:تم الصرف,لم يتم الصرف'],
+            'financial_link' => ['nullable', 'string', 'max:255'],
+            'financial_category' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

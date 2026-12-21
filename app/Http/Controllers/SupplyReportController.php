@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Hospital;
 use App\Models\SupplyRequest;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class SupplyReportController extends Controller
 {
@@ -95,7 +96,11 @@ class SupplyReportController extends Controller
 
         return response($excel, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="supply-requests-report-' . date('Ymd-His') . '.xlsx"',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                'تقرير_طلبات_الإمداد.xlsx',
+                'supply-requests-report.xlsx'
+            ),
         ]);
     }
 

@@ -70,6 +70,47 @@
                 <input type="hidden" name="company_id" id="hid-company" value="{{ $companyVal }}" />
             </div>
 
+            <div class="space-y-1.5">
+                <label class="block text-[13px] font-semibold text-foreground/85">حالة الصرف</label>
+                <div class="relative">
+                    <select name="status"
+                        class="h-10 w-full appearance-none rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
+                        <option value="">كل الحالات</option>
+                        <option value="لم يتم الصرف" {{ $status === 'لم يتم الصرف' ? 'selected' : '' }}>لم يتم الصرف</option>
+                        <option value="تم الصرف" {{ $status === 'تم الصرف' ? 'selected' : '' }}>تم الصرف</option>
+                    </select>
+                    <i data-lucide="chevron-down"
+                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="block text-[13px] font-semibold text-foreground/85">الارتباط المالي</label>
+                <div class="relative">
+                    <select name="financial_link" id="f-financial-link"
+                        class="h-10 w-full appearance-none rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
+                        <option value="">كل الارتباطات المالية</option>
+                        @foreach ($financialLinks as $link)
+                            <option value="{{ $link->name }}" {{ $financialLink === $link->name ? 'selected' : '' }}>{{ $link->name }}</option>
+                        @endforeach
+                    </select>
+                    <i data-lucide="chevron-down"
+                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="block text-[13px] font-semibold text-foreground/85">نوع الارتباط المالي</label>
+                <div class="relative">
+                    <select name="financial_category" id="f-financial-category"
+                        class="h-10 w-full appearance-none rounded-lg border border-input bg-card ps-3 pe-9 text-[13px] text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
+                        <option value="">كل الأنواع</option>
+                    </select>
+                    <i data-lucide="chevron-down"
+                        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"></i>
+                </div>
+            </div>
+
             <div class="flex flex-wrap items-center gap-2 md:col-span-4">
                 <button type="submit"
                     class="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-5 text-[13px] font-bold text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5">
@@ -170,6 +211,9 @@
             const hospitals = {!! $hospitals->map(fn ($h) => ['value' => $h->id, 'label' => $h->name])->values()->toJson() !!};
             const departmentsSource = {!! $departmentsSource->toJson() !!};
             const companies = {!! $companies->map(fn ($c) => ['value' => $c->id, 'label' => $c->name])->values()->toJson() !!};
+            const linksData = {!! $financialLinks->map(fn ($l) => ['name' => $l->name, 'types' => $l->types->pluck('name')->all()])->toJson() !!};
+            const selectedFinancialLink = @json($financialLink);
+            const selectedFinancialCategory = @json($financialCategory);
 
             const hidMonth = document.getElementById("hid-month");
             const hidYear = document.getElementById("hid-year");
@@ -208,6 +252,25 @@
                 placeholder: "كل الشركات",
                 value: hidCompany.value,
             });
+
+            /* الارتباط المالي → أنواع الارتباط المالي التابعة له (زي صفحة التقرير السنوي) */
+            const linkSelect = document.getElementById("f-financial-link");
+            const categorySelect = document.getElementById("f-financial-category");
+
+            function buildCategoryOptions(keepValue) {
+                if (!categorySelect) return;
+                const found = linksData.find((l) => l.name === linkSelect.value);
+                const types = found ? (found.types || []) : [];
+                categorySelect.innerHTML = '<option value="">كل الأنواع</option>' +
+                    types.map((t) => `<option value="${t}">${t}</option>`).join('');
+                if (keepValue && types.includes(keepValue)) {
+                    categorySelect.value = keepValue;
+                }
+            }
+            if (linkSelect && categorySelect) {
+                buildCategoryOptions(selectedFinancialCategory);
+                linkSelect.addEventListener("change", () => buildCategoryOptions());
+            }
 
             const form = document.getElementById("report-form");
             form.addEventListener("submit", () => {

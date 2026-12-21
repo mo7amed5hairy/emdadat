@@ -241,11 +241,12 @@ function createSearchableSelect(container, options, opts) {
     let value = opts.value != null ? String(opts.value) : '';
     let open = false;
     let query = '';
+    let disabled = !!opts.disabled;
 
     container.classList.add('relative');
     container.setAttribute('data-value', value);
     container.innerHTML =
-        `<button type="button" class="ss-toggle flex h-10 w-full items-center justify-between rounded-lg border border-input bg-card px-3 text-[13px] outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35">
+        `<button type="button" class="ss-toggle flex h-10 w-full items-center justify-between rounded-lg border border-input bg-card px-3 text-[13px] outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-ring/35" ${disabled ? 'disabled aria-disabled="true"' : ''}>
       <span class="ss-value ${value ? '' : 'text-muted-foreground/70'}">${value || placeholder}</span>
       ${icon('chevron-down', 'h-4 w-4 text-muted-foreground')}
     </button>
@@ -263,6 +264,19 @@ function createSearchableSelect(container, options, opts) {
     const qInput = container.querySelector('.ss-query');
     const valEl = container.querySelector('.ss-value');
 
+    function applyDisabled() {
+        toggle.disabled = !!disabled;
+        toggle.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+        toggle.classList.toggle('cursor-not-allowed', !!disabled);
+        toggle.classList.toggle('bg-muted/60', !!disabled);
+        toggle.classList.toggle('text-muted-foreground', !!disabled);
+        toggle.classList.toggle('opacity-80', !!disabled);
+        if (disabled) {
+            menu.classList.add('hidden');
+            open = false;
+        }
+    }
+
     function setValue(v) {
         value = v != null ? String(v) : '';
         container.setAttribute('data-value', value);
@@ -273,6 +287,7 @@ function createSearchableSelect(container, options, opts) {
 
     /* حل اسم العنصر المختار مبدئيًا بدل عرض القيمة الخام */
     setValue(value);
+    applyDisabled();
 
     function renderList() {
         const q = query.trim();
@@ -307,6 +322,7 @@ function createSearchableSelect(container, options, opts) {
     }
 
     toggle.addEventListener('click', () => {
+        if (disabled) return;
         open = !open;
         if (open) {
             qInput.value = '';
@@ -338,7 +354,14 @@ function createSearchableSelect(container, options, opts) {
     });
     renderList();
 
-    return { getValue: () => value, setValue: setValue, setOptions: (optsAr) => { options = optsAr; renderList(); }, options: () => options };
+    return {
+        getValue: () => value,
+        setValue: setValue,
+        setOptions: (optsAr) => { options = optsAr; renderList(); },
+        options: () => options,
+        setDisabled: (v) => { disabled = !!v; applyDisabled(); },
+        isDisabled: () => !!disabled,
+    };
 }
 
 /* ---------- DataTable (server-side) ---------- */
@@ -838,6 +861,15 @@ document.addEventListener('submit', function (e) {
         ? e.submitter
         : form.querySelector('[type="submit"]:not([disabled])');
     if (!btn) return;
+    // Export/download submits: keep the button enabled so name/value is sent, then clear loading.
+    if (btn.name === 'export' || btn.dataset.exportSubmit === '1') {
+        if (btn.dataset.loading === '1') return;
+        btn.dataset.loadingHtml = btn.innerHTML;
+        btn.dataset.loading = '1';
+        btn.innerHTML = '<span class="spinner"></span> ' + (btn.dataset.loadingText || 'جارٍ تجهيز Excel...');
+        setTimeout(() => { if (btn.dataset.loading === '1') clearButtonLoading(btn); }, 5000);
+        return;
+    }
     setButtonLoading(btn, btn.dataset.loadingText || 'جارٍ التحميل...');
 });
 
